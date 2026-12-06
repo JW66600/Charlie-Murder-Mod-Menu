@@ -67,6 +67,10 @@ Made by **qtjw**
 - Steam: [steamcommunity.com/id/hqjw](https://steamcommunity.com/id/hqjw/)
 - Discord: `killallwhores`
 
+## License
+
+[MIT](LICENSE) – free to use, change and share, just keep the credit. Covers the mod menu's own code and files only, not Charlie Murder or its assets.
+
 ## Disclaimer
 
 Unofficial fan mod, free and not for sale. Not affiliated with or endorsed by Ska Studios or Microsoft. Charlie Murder is their property. You need your own copy of the game.
