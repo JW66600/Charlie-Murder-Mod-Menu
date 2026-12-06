@@ -82,7 +82,14 @@ partial class ModMenu : DrawableGameComponent
 
     // context menu / hotkey binding
     MenuItem ctxItem; Vector2 ctxPos; float ctxT; int ctxKeySel;
-    MenuItem bindItem; float bindT;
+    MenuItem bindItem; float bindT; Action<Keys> bindSetter; bool bindAllowOff;
+
+    MenuItem KeyRow(string label, Func<Keys> get, Action<Keys> set, bool allowOff)
+    {
+        MenuItem it = null;
+        it = MenuItem.Val(label, () => KeyName(get()), () => { bindItem = it; bindSetter = set; bindAllowOff = allowOff; bindT = 0; });
+        return it;
+    }
 
     // settings (persisted)
     bool sGameIcon = false; float iconRetry = 0; int iconTries = 0; bool iconDone;
@@ -91,7 +98,7 @@ partial class ModMenu : DrawableGameComponent
     float introT = -1; bool introStarted, introSkip;
     SoundEffect introSfx; SoundEffectInstance introInst;
     const float INTRO_LEN = 3.4f, INTRO_HIT = 0.45f;
-    int sShade = 0, sMenuKey = 0;
+    int sShade = 0; Keys menuKey = Keys.F1;
     float sScale = 1f;
     HashSet<string> hidden = new HashSet<string>();
     HashSet<string> hiddenPages = new HashSet<string>();
@@ -106,7 +113,7 @@ partial class ModMenu : DrawableGameComponent
         Keys.NumPad0, Keys.NumPad1, Keys.NumPad2, Keys.NumPad3, Keys.NumPad4, Keys.NumPad5, Keys.NumPad6, Keys.NumPad7, Keys.NumPad8, Keys.NumPad9,
         Keys.Insert, Keys.Home, Keys.End, Keys.PageUp, Keys.PageDown, Keys.Delete, Keys.Multiply, Keys.Divide, Keys.Add, Keys.Subtract };
     Color Accent { get { return Shades[sShade]; } }
-    Keys MenuKey { get { return MenuKeys[sMenuKey]; } }
+    Keys MenuKey { get { return menuKey; } }
 
     // cheats
     bool tGod, tMagic, tOneHit, tWeapons, tSlowmo, tNoCooldown, tTeamup, tMoney, tHideHud, tFreezeEnemies, tSkillPts;
@@ -179,7 +186,8 @@ partial class ModMenu : DrawableGameComponent
                 else if (k == "intro") sIntro = v == "1";
                 else if (k == "introsound") sIntroSound = v == "1";
                 else if ((k == "shade" || k == "accent") && int.TryParse(v, out n) && n >= 0 && n < Shades.Length) sShade = n;
-                else if (k == "menukey" && int.TryParse(v, out n) && n >= 0 && n < MenuKeys.Length) sMenuKey = n;
+                else if (k == "menukey" && int.TryParse(v, out n) && n >= 0 && n < MenuKeys.Length) menuKey = MenuKeys[n];
+                else if (k == "k_menu" && int.TryParse(v, out n) && n > 0) menuKey = (Keys)n;
                 else if (k == "scale" && float.TryParse(v, System.Globalization.NumberStyles.Float, Inv, out f)) sScale = MathHelper.Clamp(f, 0.75f, 1.35f);
                 else if (k == "hidden") hidden = new HashSet<string>(SplitList(v));
                 else if (k == "hiddenpages") hiddenPages = new HashSet<string>(SplitList(v));
@@ -211,7 +219,7 @@ partial class ModMenu : DrawableGameComponent
             b.Append("intro=" + (sIntro ? 1 : 0) + "\n");
             b.Append("introsound=" + (sIntroSound ? 1 : 0) + "\n");
             b.Append("shade=" + sShade + "\n");
-            b.Append("menukey=" + sMenuKey + "\n");
+            b.Append("k_menu=" + (int)menuKey + "\n");
             b.Append("scale=" + sScale.ToString(Inv) + "\n");
             b.Append("hidden=" + JoinList(hidden) + "\n");
             b.Append("hiddenpages=" + JoinList(hiddenPages) + "\n");
@@ -768,6 +776,8 @@ partial class ModMenu : DrawableGameComponent
             return l;
         });
 
+        AddPage("Gear editor", "Change the stats and effects on what you're wearing. Saves with your game.", true, () => BuildGearEditPage()).Rebuild = true;
+
         AddPage("Food & Drink", "Food and beer.", true, () =>
         {
             System.Collections.IList list = (System.Collections.IList)R.G(R.SG("CharlieWin.Game1", "food"), "food");
@@ -816,6 +826,7 @@ partial class ModMenu : DrawableGameComponent
         });
 
         AddPage("Fun", "Chaos mode, horde mode, boss rush and moving around.", true, () => BuildFunPage());
+        AddPage("Mutators", "Crazy rules you can mix and match. They reset when you close the game.", true, () => BuildMutatorsPage());
         AddPage("Saves", "Keep your real save safe while you mess around.", false, () => BuildSavesPage()).Rebuild = true;
 
         AddPage("Credits", "Mod menu made by qtjw. Click a link to open it.", false, () => new List<MenuItem> {
@@ -831,7 +842,7 @@ partial class ModMenu : DrawableGameComponent
         {
             List<MenuItem> l = new List<MenuItem> {
                 MenuItem.Hdr("Menu"),
-                MenuItem.Val("Open/close key", () => MenuKeyNames[sMenuKey], () => { sMenuKey = (sMenuKey + 1) % MenuKeys.Length; SaveSettings(); }),
+                KeyRow("Open/close key", () => menuKey, k => menuKey = k, false),
                 MenuItem.Tog("Pause the game while the menu is open", () => sFreeze, () => { sFreeze = !sFreeze; SaveSettings(); }),
                 MenuItem.Tog("Show active-cheats badge", () => sBadge, () => { sBadge = !sBadge; SaveSettings(); }),
                 MenuItem.Val("Highlight shade", () => ShadeNames[sShade], () => { sShade = (sShade + 1) % Shades.Length; SaveSettings(); }),
@@ -845,11 +856,12 @@ partial class ModMenu : DrawableGameComponent
                 MenuItem.Hdr("Controller"),
                 MenuItem.Tog("Controller support (L3 + R3 opens the menu)", () => sPad, () => { sPad = !sPad; SaveSettings(); }),
                 MenuItem.Hdr("Keys"),
-                MenuItem.Val("Quick wheel (hold)", () => FreeKeyName(sWheelKey), () => { sWheelKey = NextFreeKey(sWheelKey); SaveSettings(); }),
+                KeyRow("Photo mode key", () => (Keys)sPhotoKey, k => sPhotoKey = (int)k, true),
+                KeyRow("Quick wheel (hold)", () => (Keys)sWheelKey, k => sWheelKey = (int)k, true),
                 MenuItem.Tog("Emote keys", () => sEmotes, () => { sEmotes = !sEmotes; SaveSettings(); }),
-                MenuItem.Val("Wave key", () => FreeKeyName(sWaveKey), () => { sWaveKey = NextFreeKey(sWaveKey); SaveSettings(); }),
-                MenuItem.Val("Shrug key", () => FreeKeyName(sShrugKey), () => { sShrugKey = NextFreeKey(sShrugKey); SaveSettings(); }),
-                MenuItem.Val("Hooray key", () => FreeKeyName(sHoorayKey), () => { sHoorayKey = NextFreeKey(sHoorayKey); SaveSettings(); }),
+                KeyRow("Wave key", () => (Keys)sWaveKey, k => sWaveKey = (int)k, true),
+                KeyRow("Shrug key", () => (Keys)sShrugKey, k => sShrugKey = (int)k, true),
+                KeyRow("Hooray key", () => (Keys)sHoorayKey, k => sHoorayKey = (int)k, true),
                 MenuItem.Tog("Middle mouse button teleports me", () => sMidTp, () => { sMidTp = !sMidTp; SaveSettings(); }),
                 MenuItem.Hdr("On screen"),
                 MenuItem.Tog("FPS counter", () => sFps, () => { sFps = !sFps; SaveSettings(); }),
@@ -1113,7 +1125,7 @@ partial class ModMenu : DrawableGameComponent
     {
         if (!open) return;
         open = false;
-        ctxItem = null; bindItem = null;
+        ctxItem = null; bindItem = null; bindSetter = null;
         draggingSlider = draggingScroll = false;
         try { if (!WantBlock()) BlockGameInput(false); } catch (Exception e) { Launcher.Log("unblock: " + e); }
         try { R.SS("CharlieWin.debug.DebugMgr", "stepEnabled", false); R.SS("CharlieWin.debug.DebugMgr", "stepping", false); } catch { }
@@ -1279,8 +1291,20 @@ partial class ModMenu : DrawableGameComponent
 
     static string KeyName(Keys k)
     {
+        if (k == Keys.None) return "Off";
         string s = k.ToString();
         if (s.StartsWith("NumPad")) return "Num " + s.Substring(6);
+        if (s.Length == 2 && s[0] == 'D' && char.IsDigit(s[1])) return s.Substring(1);
+        switch (k)
+        {
+            case Keys.OemTilde: return "~"; case Keys.OemMinus: return "-"; case Keys.OemPlus: return "=";
+            case Keys.OemOpenBrackets: return "["; case Keys.OemCloseBrackets: return "]"; case Keys.OemPipe: return "\\";
+            case Keys.OemSemicolon: return ";"; case Keys.OemQuotes: return "'"; case Keys.OemComma: return ",";
+            case Keys.OemPeriod: return "."; case Keys.OemQuestion: return "/"; case Keys.Back: return "Backspace";
+            case Keys.LeftShift: return "Left Shift"; case Keys.RightShift: return "Right Shift";
+            case Keys.LeftControl: return "Left Ctrl"; case Keys.RightControl: return "Right Ctrl";
+            case Keys.LeftAlt: return "Left Alt"; case Keys.RightAlt: return "Right Alt"; case Keys.CapsLock: return "Caps Lock";
+        }
         if (k == Keys.PageUp) return "PgUp"; if (k == Keys.PageDown) return "PgDn";
         if (k == Keys.Multiply) return "Num *"; if (k == Keys.Divide) return "Num /"; if (k == Keys.Add) return "Num +"; if (k == Keys.Subtract) return "Num -";
         return s;
@@ -1321,13 +1345,14 @@ partial class ModMenu : DrawableGameComponent
                 if (newsOpen) HandleNews(ks, ms);
                 else if (numOpen) HandleNumber(ks, dt);
                 else if (bindItem != null && open) HandleBinding(ks);
+                else if (photo) HandlePhoto(ks, ms, dt);
                 else if (Pressed(ks, MenuKey) || PadMenuCombo()) { if (open) Close(); else { padActive = !Pressed(ks, MenuKey); Open(); } }
                 else if (open) { HandleMenuInput(ks, ms, dt); HandlePadMenu(dt); }
                 else if (placeMode != 0) HandlePlacement(ks, ms);
                 else
                 {
                     HandleWheel(ks, ms);
-                    if (!wheelOpen) { HandleHotkeys(ks); HandleEmoteKeys(ks); HandleMidTp(ms); }
+                    if (!wheelOpen) { HandleHotkeys(ks); HandleEmoteKeys(ks); HandleMidTp(ms); if (sPhotoKey > 0 && Pressed(ks, (Keys)sPhotoKey)) StartPhoto(); }
                 }
             }
             else if (!Game.IsActive) wheelOpen = false;
@@ -1375,23 +1400,26 @@ partial class ModMenu : DrawableGameComponent
 
     void HandleBinding(KeyboardState ks)
     {
-        if (Pressed(ks, Keys.Escape) || Pressed(ks, Keys.Back)) { bindItem = null; Msg("Hotkey cancelled", false); return; }
-        foreach (Keys k in BindableKeys)
+        if (Pressed(ks, Keys.Escape)) { bindItem = null; bindSetter = null; Msg("Cancelled", false); return; }
+        Keys k = Keys.None;
+        foreach (Keys x in ks.GetPressedKeys()) if (!prevKs.IsKeyDown(x) && x != Keys.None) { k = x; break; }
+        if (k == Keys.None || bindT < 0.3f) return;
+        if (bindSetter != null)
         {
-            if (!Pressed(ks, k)) continue;
-            if (k == MenuKey) { Msg("That key opens the menu - pick another", false); return; }
-            Keys old = HotkeyFor(bindItem.Key);
-            if (old != Keys.None) hotkeys.Remove(old);
-            if (hotkeys.ContainsKey(k)) Msg(KeyName(k) + " moved from another cheat", false);
-            hotkeys[k] = bindItem.Key;
-            SaveSettings();
-            Msg(KeyName(k) + " = " + bindItem.Label);
-            bindItem = null;
+            if (k == Keys.Back && bindAllowOff) { bindSetter(Keys.None); SaveSettings(); Msg(bindItem.Label + " turned off"); }
+            else if (k == MenuKey && bindItem.Label != "Open/close key") { Msg("That key opens the menu - pick another", false); return; }
+            else { bindSetter(k); SaveSettings(); Msg(bindItem.Label + " = " + KeyName(k)); }
+            bindItem = null; bindSetter = null;
             return;
         }
-        foreach (Keys k in ks.GetPressedKeys())
-            if (!prevKs.IsKeyDown(k) && k != Keys.LeftShift && k != Keys.RightShift && k != Keys.LeftControl && k != Keys.RightControl && k != Keys.Enter)
-            { Msg("Use F2-F12, numpad, Insert/Home/End/PgUp/PgDn/Delete", false); return; }
+        if (k == MenuKey) { Msg("That key opens the menu - pick another", false); return; }
+        Keys old = HotkeyFor(bindItem.Key);
+        if (old != Keys.None) hotkeys.Remove(old);
+        if (hotkeys.ContainsKey(k)) Msg(KeyName(k) + " moved from another cheat", false);
+        hotkeys[k] = bindItem.Key;
+        SaveSettings();
+        Msg(KeyName(k) + " = " + bindItem.Label);
+        bindItem = null;
     }
 
     void HandleMenuInput(KeyboardState ks, MouseState ms, float dt)
@@ -1660,6 +1688,7 @@ partial class ModMenu : DrawableGameComponent
                 GraphicsDevice.SetRenderTarget(null);
                 Vector2 bb = BackBufferSize();
                 GraphicsDevice.Viewport = new Viewport(0, 0, (int)bb.X, (int)bb.Y);
+                TakePhotoIfAsked();
                 DrawAll(bb.X, bb.Y);
             }
         }
@@ -1845,7 +1874,7 @@ partial class ModMenu : DrawableGameComponent
         float e = EaseOut(openT);
         DoLayout(W, H, (1 - e) * 36 * H / 1080f);
         BeginNormal();
-        if (openT <= 0.001f) DrawClosedOverlay(W, H);
+        if (openT <= 0.001f && !photo) DrawClosedOverlay(W, H);
         if (openT > 0.001f) DrawPanel(W, H, e);
         DrawExtras(W, H);
         DrawToasts(W, H);
@@ -1862,7 +1891,7 @@ partial class ModMenu : DrawableGameComponent
         {
             float a = MathHelper.Clamp(hintTime / 1.5f, 0, 1) * MathHelper.Clamp((30f - hintTime) * 2, 0, 1);
             string s = "Mod menu ready";
-            string k = MenuKeyNames[sMenuKey];
+            string k = KeyName(MenuKey);
             float px = 17 * u;
             float lw = LogoW(26 * u);
             float w = 18 * u + (lw > 0 ? lw + 12 * u : 0) + TextW(s, px) + 12 * u + TextW(k, 15 * u) + 14 * u + 12 * u;
@@ -1948,7 +1977,7 @@ partial class ModMenu : DrawableGameComponent
             Round(lr.X, lr.Y, lr.W, lr.H, 10 * U, new Color(255, 255, 255) * ((hot ? 0.10f : 0.05f) * a));
             Text("by qtjw", lr.X + 12 * U, lr.Y + 7 * U, 13 * U, TextMid * a);
             Text(CREDIT_SC_SHORT, lr.X + 12 * U, lr.Y + 25 * U, 13 * U, (hot ? TextHi : TextLo) * a);
-            Text(VERSION + "   " + (updTag != null ? "update " + updTag + " is out!" : MenuKeyNames[sMenuKey] + " to close"), side.X + 26 * U, side.Bottom - 30 * U, 12 * U, (updTag != null ? TextHi : TextLo) * a);
+            Text(VERSION + "   " + (updTag != null ? "update " + updTag + " is out!" : KeyName(MenuKey) + " to close"), side.X + 26 * U, side.Bottom - 30 * U, 12 * U, (updTag != null ? TextHi : TextLo) * a);
         }
 
         // page header
@@ -2167,7 +2196,7 @@ partial class ModMenu : DrawableGameComponent
         Text("Press a key", x + 26 * U + (logo != null ? LogoW(40 * U) + 14 * U : 0), y + 30 * U, 28 * U, TextHi * e);
         string nm = bindItem != null ? bindItem.Label : "";
         TextFit("for: " + nm, x + 26 * U, y + 86 * U, 17 * U, TextMid * e, w - 52 * U);
-        Text("F2-F12, numpad, Insert, Home, End, PgUp, PgDn, Delete", x + 26 * U, y + 118 * U, 14 * U, TextLo * e);
+        Text(bindSetter != null && bindAllowOff ? "Any key works.  Backspace = turn it off" : "Any key works", x + 26 * U, y + 118 * U, 14 * U, TextLo * e);
         Text("Esc to cancel", x + 26 * U, y + 146 * U, 14 * U, TextLo * e);
         float pulse = 0.5f + 0.5f * (float)Math.Sin(time * 5);
         Circle(x + w - 34 * U, y + 40 * U, 7 * U, Accent * (e * (0.4f + 0.6f * pulse)));

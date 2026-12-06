@@ -1,4 +1,4 @@
-CHARLIE MURDER MOD MENU  (v4)
+CHARLIE MURDER MOD MENU  (v5)
 =============================
 
 START
@@ -30,14 +30,28 @@ EMOTES (keyboard players)
   G = wave, H = hooray, N = shrug   (change or turn off in Settings > Keys)
 
 HOTKEYS
-  Right-click a cheat > "Set hotkey...", then press F2-F12, a numpad key,
-  Insert, Home, End, PgUp, PgDn or Delete. It works while the menu is closed.
+  Right-click a cheat > "Set hotkey...", then press ANY key. It works while the menu is closed.
+  Settings > Keys: click a key setting and press any key (Backspace = off, Esc = cancel).
+
+PHOTO MODE
+  Fun > Start photo mode (or set a key for it in Settings > Keys).
+  WASD / drag = move camera, mouse wheel or Q/E = zoom, Space = freeze/unfreeze,
+  Enter = save picture, R = reset camera, H = hide tips, Esc = exit.
+  Controller: stick move, LT/RT zoom, A save, Y freeze, X hide tips, B exit.
+  Pictures go to: Pictures\Charlie Murder Photos
 
 PAGES
   Favorites, Cheats, Player, Players (P1-P4), Items, Weapons, Enemies, Gear,
-  Food & Drink, Relics, Teleport, World, Fun, Saves, Settings
+  Gear editor, Food & Drink, Relics, Teleport, World, Fun, Mutators, Saves, Settings
 
-WHAT'S NEW IN V4
+WHAT'S NEW IN V5
+  - Photo mode (freeze, free camera, save pictures)
+  - Mutators: low gravity, exploding enemies, pinata, vampire, glass cannon,
+    enemy size + speed sliders
+  - Gear editor: change stats, rarity and effects on what you wear
+  - Every keybind takes any key now
+
+V4
   - Controller support for the whole menu
   - Players page: cheats for players 2-4, revive / heal everyone, auto-revive
   - Fun page: chaos mode, horde mode (with best wave), boss rush

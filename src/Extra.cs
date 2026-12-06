@@ -15,35 +15,30 @@ using Microsoft.Xna.Framework.Input;
 
 partial class ModMenu
 {
-    const string VERSION = "v4";
-    const int VERSION_NUM = 4;
+    const string VERSION = "v5";
+    const int VERSION_NUM = 5;
     const string REPO_URL = "https://github.com/JW66600/Charlie-Murder-Mod-Menu";
     const string REPO_API = "https://api.github.com/repos/JW66600/Charlie-Murder-Mod-Menu/releases/latest";
 
     static readonly string[] NEWS = {
-        "Controller support - press L3 + R3 to open the menu",
-        "Wave, shrug and hooray on the keyboard (G, N, H)",
-        "Players page - cheats for player 2-4, revive, auto-revive",
-        "Fun page - chaos mode, horde mode and boss rush",
-        "Saves page - separate mod save + save backups",
-        "Quick wheel - hold C for your favorite cheats",
-        "Weapons and teleports sorted into sections",
-        "Type exact money, level and stats",
-        "Spawn more enemies at once, or where you click",
-        "Damage + enemy toughness sliders, teleport to mouse",
-        "FPS, speedrun timer and kill counter on screen",
-        "The menu now tells you when there's an update",
+        "Photo mode - freeze the game, move the camera, save pictures",
+        "Mutators page - low gravity, exploding enemies, pinata,",
+        "   vampire, glass cannon, enemy size and speed",
+        "Gear editor - change the stats and effects on what you wear",
+        "Spawning enemies where you click works better",
+        "(v4) Controller, players 2-4, chaos / horde / boss rush,",
+        "   quick wheel, mod save + backups, exact values"
     };
 
     // ---------- extra settings ----------
     bool sModSave = false, sUpdates = true, sFps = false, sTimer = false, sKills = false, sCheatList = false, sEmotes = true, sPad = true, sMidTp = false;
-    int sWaveKey = 0, sHoorayKey = 1, sShrugKey = 2, sWheelKey = 7, lastVer = 0, hordeBest = 0;
+    int sWaveKey = (int)Keys.G, sHoorayKey = (int)Keys.H, sShrugKey = (int)Keys.N, sWheelKey = (int)Keys.C, lastVer = 0, hordeBest = 0;
     HashSet<int> learnedBoss = new HashSet<int>(), learnedNotBoss = new HashSet<int>();
     static readonly Keys[] FreeKeys = { Keys.G, Keys.H, Keys.N, Keys.T, Keys.Y, Keys.B, Keys.V, Keys.C, Keys.M, Keys.P, Keys.D5, Keys.D6, Keys.D7, Keys.D8, Keys.D9, Keys.D0 };
 
-    Keys FreeKey(int i) { return i < 0 || i >= FreeKeys.Length ? Keys.None : FreeKeys[i]; }
-    string FreeKeyName(int i) { Keys k = FreeKey(i); if (k == Keys.None) return "Off"; string s = k.ToString(); return s.Length == 2 && s[0] == 'D' ? s.Substring(1) : s; }
-    int NextFreeKey(int i) { i++; if (i >= FreeKeys.Length) i = -1; return i; }
+    Keys FreeKey(int i) { return i <= 0 ? Keys.None : (Keys)i; }
+    static int OldKey(int i) { return i < 0 || i >= FreeKeys.Length ? 0 : (int)FreeKeys[i]; }
+    string FreeKeyName(int i) { return KeyName(FreeKey(i)); }
 
     static string JoinInts(IEnumerable<int> l) { List<string> s = new List<string>(); foreach (int i in l) s.Add(i.ToString()); return string.Join(",", s.ToArray()); }
     static HashSet<int> SplitInts(string v) { HashSet<int> h = new HashSet<int>(); foreach (string x in v.Split(',')) { int n; if (int.TryParse(x, out n)) h.Add(n); } return h; }
@@ -62,10 +57,15 @@ partial class ModMenu
             case "emotes": sEmotes = v == "1"; return true;
             case "pad": sPad = v == "1"; return true;
             case "midtp": sMidTp = v == "1"; return true;
-            case "wavekey": if (int.TryParse(v, out n)) sWaveKey = n; return true;
-            case "hooraykey": if (int.TryParse(v, out n)) sHoorayKey = n; return true;
-            case "shrugkey": if (int.TryParse(v, out n)) sShrugKey = n; return true;
-            case "wheelkey": if (int.TryParse(v, out n)) sWheelKey = n; return true;
+            case "wavekey": if (int.TryParse(v, out n)) sWaveKey = OldKey(n); return true;
+            case "hooraykey": if (int.TryParse(v, out n)) sHoorayKey = OldKey(n); return true;
+            case "shrugkey": if (int.TryParse(v, out n)) sShrugKey = OldKey(n); return true;
+            case "wheelkey": if (int.TryParse(v, out n)) sWheelKey = OldKey(n); return true;
+            case "k_wave": if (int.TryParse(v, out n)) sWaveKey = n; return true;
+            case "k_hooray": if (int.TryParse(v, out n)) sHoorayKey = n; return true;
+            case "k_shrug": if (int.TryParse(v, out n)) sShrugKey = n; return true;
+            case "k_wheel": if (int.TryParse(v, out n)) sWheelKey = n; return true;
+            case "k_photo": if (int.TryParse(v, out n)) sPhotoKey = n; return true;
             case "lastver": if (int.TryParse(v, out n)) lastVer = n; return true;
             case "hordebest": if (int.TryParse(v, out n)) hordeBest = n; return true;
             case "bosses": learnedBoss = SplitInts(v); return true;
@@ -85,10 +85,11 @@ partial class ModMenu
         b.Append("emotes=" + (sEmotes ? 1 : 0) + "\n");
         b.Append("pad=" + (sPad ? 1 : 0) + "\n");
         b.Append("midtp=" + (sMidTp ? 1 : 0) + "\n");
-        b.Append("wavekey=" + sWaveKey + "\n");
-        b.Append("hooraykey=" + sHoorayKey + "\n");
-        b.Append("shrugkey=" + sShrugKey + "\n");
-        b.Append("wheelkey=" + sWheelKey + "\n");
+        b.Append("k_wave=" + sWaveKey + "\n");
+        b.Append("k_hooray=" + sHoorayKey + "\n");
+        b.Append("k_shrug=" + sShrugKey + "\n");
+        b.Append("k_wheel=" + sWheelKey + "\n");
+        b.Append("k_photo=" + sPhotoKey + "\n");
         b.Append("lastver=" + lastVer + "\n");
         b.Append("hordebest=" + hordeBest + "\n");
         b.Append("bosses=" + JoinInts(learnedBoss) + "\n");
@@ -425,6 +426,9 @@ partial class ModMenu
     List<MenuItem> BuildFunPage()
     {
         return new List<MenuItem> {
+            MenuItem.Hdr("Photo mode"),
+            MenuItem.Act("Start photo mode", () => StartPhoto()),
+            MenuItem.Act("Open my photos folder", () => { try { Directory.CreateDirectory(PhotoDir()); System.Diagnostics.Process.Start(PhotoDir()); } catch { Msg("Couldn't open it", false); } }),
             MenuItem.Hdr("Chaos mode"),
             MenuItem.Tog("Chaos mode (random stuff keeps happening)", () => tChaos, () => { tChaos = !tChaos; ChaosEnd(); chaosTimer = 3f; }),
             MenuItem.Sld("Something happens every", () => chaosEvery, v => chaosEvery = v, 10, 60, 5, v => ((int)v) + " sec"),
@@ -753,7 +757,7 @@ partial class ModMenu
 
         // damage / toughness and kill counting
         HashSet<object> seen = new HashSet<object>();
-        bool scale = Math.Abs(dmgMul - 1) > 0.001f || Math.Abs(toughMul - 1) > 0.001f;
+        bool scale = Math.Abs(EffDmg() - 1) > 0.001f || Math.Abs(toughMul - 1) > 0.001f;
         for (int i = 4; i < chars.Length; i++)
         {
             object c = chars.GetValue(i);
@@ -764,7 +768,7 @@ partial class ModMenu
             {
                 if (scale && hp < last && hp > 0)
                 {
-                    float nh = last - (last - hp) * dmgMul / toughMul;
+                    float nh = last - (last - hp) * EffDmg() / toughMul;
                     if (nh < 0.5f) nh = 0.5f;
                     R.S(c, "hp", nh); hp = nh;
                 }
@@ -778,14 +782,15 @@ partial class ModMenu
             foreach (object k in lastHp.Keys) if (!seen.Contains(k)) gone.Add(k);
             foreach (object k in gone) lastHp.Remove(k);
         }
+        try { MutTick(chars); } catch (Exception e) { LogOnce("mutators: " + e.Message); }
     }
 
     // ---------- input blocking / holding pad players ----------
     Dictionary<object, Vector3> holdLoc = new Dictionary<object, Vector3>();
     bool cursorHidden, savedMouseVis;
 
-    bool WantBlock() { return open || placeMode != 0 || wheelOpen || newsOpen || numOpen; }
-    bool WantCursor() { return open || placeMode != 0 || newsOpen; }
+    bool WantBlock() { return open || placeMode != 0 || wheelOpen || newsOpen || numOpen || photo; }
+    bool WantCursor() { return open || placeMode != 0 || newsOpen || (photo && photoHint); }
 
     void UpdateBlocking()
     {
@@ -1124,6 +1129,7 @@ partial class ModMenu
         try { HordeTick(dt); } catch (Exception e) { LogOnce("horde tick: " + e.Message); }
         try { if (pending.Count > 0 && InGame()) PendingTick(); } catch { }
         if (sTimer && InLevel()) runTime += dt;
+        try { PhotoTick(dt); } catch (Exception e) { LogOnce("photo tick: " + e.Message); }
         try { UpdateBlocking(); } catch (Exception e) { LogOnce("blocking: " + e.Message); }
     }
 
@@ -1304,8 +1310,8 @@ partial class ModMenu
         float ly = y + 128 * U;
         for (int i = 0; i < NEWS.Length; i++)
         {
-            Circle(x + 40 * U, ly + i * 32 * U + 11 * U, 3.5f * U, Accent * e);
-            Text(NEWS[i], x + 56 * U, ly + i * 32 * U, 17 * U, TextMid * e);
+            if (!NEWS[i].StartsWith(" ")) Circle(x + 40 * U, ly + i * 32 * U + 11 * U, 3.5f * U, Accent * e);
+            Text(NEWS[i].Trim(), x + 56 * U, ly + i * 32 * U, 17 * U, TextMid * e);
         }
         RectF lr = NewsLinkRect(W, H);
         lr.Y += (1 - e) * 24 * U;
@@ -1318,6 +1324,8 @@ partial class ModMenu
 
     void DrawExtras(float W, float H)
     {
+        DrawPhoto(W, H);
+        if (photo) return;
         if (openT <= 0.001f) { DrawHud(W, H); DrawBanners(W, H); }
         DrawPlacement(W, H);
         DrawWheel(W, H);
@@ -1334,6 +1342,7 @@ partial class ModMenu
         if (tChaos) l.Add("Chaos");
         if (tHorde) l.Add("Horde");
         if (tBossRush) l.Add("Boss rush");
+        MutActive(l);
     }
 
     void ExtraOff()
@@ -1341,6 +1350,7 @@ partial class ModMenu
         for (int i = 0; i < 4; i++) { pGod[i] = false; pMagic[i] = false; }
         tAutoRevive = false; dmgMul = 1f; toughMul = 1f;
         tChaos = false; ChaosEnd(); tHorde = false; tBossRush = false; placeMode = 0;
+        MutOff();
     }
 
     float lastDt;
