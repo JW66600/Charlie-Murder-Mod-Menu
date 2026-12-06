@@ -1,4 +1,4 @@
-// Charlie Murder Mod Menu v3 - monochrome animated overlay (mouse + keyboard),
+// Charlie Murder Mod Menu v4 - monochrome animated overlay (mouse + keyboard),
 // logo, favorites, hideable items/pages, hotkeys.
 using System;
 using System.Collections.Generic;
@@ -43,6 +43,7 @@ class Page
     public int Sel;
     public float Scroll, ScrollTarget;
     public string Error;
+    public bool Rebuild;
 }
 
 class Toast { public string Text; public float Age; public float Life = 2.6f; public bool Good = true; }
@@ -56,7 +57,7 @@ struct RectF
     public float Bottom { get { return Y + H; } }
 }
 
-class ModMenu : DrawableGameComponent
+partial class ModMenu : DrawableGameComponent
 {
     // ---------- state ----------
     SpriteBatch sb;
@@ -115,7 +116,7 @@ class ModMenu : DrawableGameComponent
     Dictionary<object, Vector3> frozenLoc = new Dictionary<object, Vector3>();
     const float GOD_HP = 1000000f;
 
-    Keys[] savedKb; int[] savedM;
+    Keys[] savedKb; int[] savedM; Buttons[] savedGp;
     volatile bool evL, evR;
     float clickCool;
 
@@ -169,6 +170,7 @@ class ModMenu : DrawableGameComponent
                 if (eq < 0) continue;
                 string k = line.Substring(0, eq).Trim(), v = line.Substring(eq + 1).Trim();
                 int n; float f;
+                if (LoadExtra(k, v)) continue;
                 if (k == "pause") sFreeze = v == "1";
                 else if (k == "gameicon") sGameIcon = v == "1";
                 else if (k == "badge") sBadge = v == "1";
@@ -215,6 +217,7 @@ class ModMenu : DrawableGameComponent
             b.Append("hiddenpages=" + JoinList(hiddenPages) + "\n");
             b.Append("favorites=" + JoinList(favorites) + "\n");
             b.Append("hotkeys=" + JoinList(hk) + "\n");
+            SaveExtra(b);
             File.WriteAllText(SettingsPath, b.ToString());
         }
         catch (Exception e) { Launcher.Log("settings save: " + e.Message); }
@@ -232,7 +235,7 @@ class ModMenu : DrawableGameComponent
         try { logo = LoadLogo(Path.Combine(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ModMenu"), "logo.png")); }
         catch (Exception e) { Launcher.Log("logo: " + e.Message); }
         try { Game.Window.Title = "Charlie Murder (Mod Menu)"; } catch { }
-        Launcher.Log("Mod menu (v3) loaded, logo=" + (logo != null));
+        Launcher.Log("Mod menu (" + VERSION + ") loaded, logo=" + (logo != null));
     }
 
     // Turns the black-on-white logo into a white silhouette with alpha, cropped and downscaled.
@@ -413,10 +416,12 @@ class ModMenu : DrawableGameComponent
     }
     Vector3 MyLoc() { return (Vector3)R.G(Me(), "loc"); }
 
-    void Debug(int category, int index)
+    void Debug(int category, int index) { DebugP(MainPlayer(), category, index); }
+
+    void DebugP(object p, int category, int index)
     {
-        object p = MainPlayer();
         Me();
+        if (CharOf(p) == null) throw new InvalidOperationException("That player isn't in the game");
         object dbg = R.SG("CharlieWin.Game1", "debug");
         Array arr = (Array)R.G(dbg, "playerDebug");
         int id = R.I(p, "ID");
@@ -670,6 +675,8 @@ class ModMenu : DrawableGameComponent
             MenuItem.Tog("One-hit kills", () => tOneHit, () => tOneHit = !tOneHit),
             MenuItem.Tog("Freeze enemies in place", () => tFreezeEnemies, () => { tFreezeEnemies = !tFreezeEnemies; frozenLoc.Clear(); }),
             MenuItem.Tog("Unbreakable weapons + infinite ammo", () => tWeapons, () => tWeapons = !tWeapons),
+            MenuItem.Sld("Your damage", () => dmgMul, v => dmgMul = v, 1f, 10f, 0.5f, v => v <= 1.001f ? "Normal" : X(v, "0.#") + "x"),
+            MenuItem.Sld("Enemy toughness", () => toughMul, v => toughMul = v, 1f, 10f, 0.5f, v => v <= 1.001f ? "Normal" : X(v, "0.#") + "x"),
             MenuItem.Hdr("Money & XP"),
             MenuItem.Tog("Infinite money", () => tMoney, () => tMoney = !tMoney),
             MenuItem.Tog("Endless skill points", () => tSkillPts, () => tSkillPts = !tSkillPts),
@@ -710,6 +717,13 @@ class ModMenu : DrawableGameComponent
             MenuItem.Hdr("Other"),
             MenuItem.Act("Kill me", () => { Debug(0, 14); Msg("Oof"); Close(); }),
         });
+        {
+            Page pl = pages[pages.Count - 1];
+            Func<List<MenuItem>> b0 = pl.Build;
+            pl.Build = () => { List<MenuItem> l = b0(); int oi = l.FindIndex(x => x.Header && x.Label == "Other"); l.InsertRange(oi < 0 ? l.Count : oi, EmoteItems()); int at = l.FindIndex(x => x.Header && x.Label == "Money"); l.InsertRange(at < 0 ? l.Count : at, ExactItems()); return l; };
+        }
+
+        AddPage("Players", "Everyone playing on this PC. Online friends need their own copy of the menu.", true, () => BuildPlayersPage()).Rebuild = true;
 
         AddPage("Items", "Relics, loot and pickups.", true, () => new List<MenuItem> {
             MenuItem.Hdr("Relics"),
@@ -730,24 +744,9 @@ class ModMenu : DrawableGameComponent
             MenuItem.Act("Spawn body parts", () => { Debug(0, 5); Msg("Body parts spawned"); }),
         });
 
-        AddPage("Weapons", "Spawns the weapon at your feet.", true, () =>
-        {
-            System.Collections.IList list = (System.Collections.IList)R.G(R.SG("CharlieWin.Game1", "weapons"), "catalog");
-            List<string> names = new List<string>();
-            foreach (object w in list) { string n = (string)R.G(w, "name"); if (!string.IsNullOrEmpty(n) && !names.Contains(n)) names.Add(n); }
-            names.Sort();
-            List<MenuItem> l = new List<MenuItem>();
-            foreach (string n in names) { string nn = n; l.Add(MenuItem.Act(nn, () => SpawnWeapon(nn))); }
-            return l;
-        });
+        AddPage("Weapons", "Spawns the weapon at your feet.", true, () => BuildWeaponsPage());
 
-        AddPage("Enemies", "Spawns enemies and bosses right next to you.", true, () =>
-        {
-            List<MenuItem> l = new List<MenuItem>();
-            List<string> names = DebugNames(2);
-            for (int i = 0; i < names.Count; i++) { int ii = i; string nn = names[i]; l.Add(MenuItem.Act(nn, () => { Debug(2, ii); Msg("Spawned " + nn); })); }
-            return l;
-        });
+        AddPage("Enemies", "Spawn enemies and bosses - next to you or where you click.", true, () => BuildEnemiesPage());
 
         AddPage("Gear", "Clothes, hats, gloves and shoes.", true, () =>
         {
@@ -794,13 +793,7 @@ class ModMenu : DrawableGameComponent
             return l;
         });
 
-        AddPage("Teleport", "Jump straight to a level. Can skip story parts!", true, () =>
-        {
-            List<MenuItem> l = new List<MenuItem>();
-            List<string> names = DebugNames(1);
-            for (int i = 0; i < names.Count; i++) { int ii = i; string nn = names[i]; l.Add(MenuItem.Act(nn, () => { Me(); Close(); Debug(1, ii); Msg("Teleported to " + nn); })); }
-            return l;
-        });
+        AddPage("Teleport", "Jump straight to a level. Can skip story parts!", true, () => BuildTeleportPage());
 
         AddPage("World", "Level controls, difficulty and the game's hidden scripted events.", true, () =>
         {
@@ -821,6 +814,9 @@ class ModMenu : DrawableGameComponent
             }
             return l;
         });
+
+        AddPage("Fun", "Chaos mode, horde mode, boss rush and moving around.", true, () => BuildFunPage());
+        AddPage("Saves", "Keep your real save safe while you mess around.", false, () => BuildSavesPage()).Rebuild = true;
 
         AddPage("Credits", "Mod menu made by qtjw. Click a link to open it.", false, () => new List<MenuItem> {
             MenuItem.Hdr("Made by"),
@@ -846,6 +842,26 @@ class ModMenu : DrawableGameComponent
                 MenuItem.Tog("Logo intro when the game starts", () => sIntro, () => { sIntro = !sIntro; SaveSettings(); }),
                 MenuItem.Tog("Intro sound", () => sIntroSound, () => { sIntroSound = !sIntroSound; SaveSettings(); }),
                 MenuItem.Act("Play the intro now", () => { Close(); StartIntro(); }),
+                MenuItem.Hdr("Controller"),
+                MenuItem.Tog("Controller support (L3 + R3 opens the menu)", () => sPad, () => { sPad = !sPad; SaveSettings(); }),
+                MenuItem.Hdr("Keys"),
+                MenuItem.Val("Quick wheel (hold)", () => FreeKeyName(sWheelKey), () => { sWheelKey = NextFreeKey(sWheelKey); SaveSettings(); }),
+                MenuItem.Tog("Emote keys", () => sEmotes, () => { sEmotes = !sEmotes; SaveSettings(); }),
+                MenuItem.Val("Wave key", () => FreeKeyName(sWaveKey), () => { sWaveKey = NextFreeKey(sWaveKey); SaveSettings(); }),
+                MenuItem.Val("Shrug key", () => FreeKeyName(sShrugKey), () => { sShrugKey = NextFreeKey(sShrugKey); SaveSettings(); }),
+                MenuItem.Val("Hooray key", () => FreeKeyName(sHoorayKey), () => { sHoorayKey = NextFreeKey(sHoorayKey); SaveSettings(); }),
+                MenuItem.Tog("Middle mouse button teleports me", () => sMidTp, () => { sMidTp = !sMidTp; SaveSettings(); }),
+                MenuItem.Hdr("On screen"),
+                MenuItem.Tog("FPS counter", () => sFps, () => { sFps = !sFps; SaveSettings(); }),
+                MenuItem.Tog("Speedrun timer", () => sTimer, () => { sTimer = !sTimer; SaveSettings(); }),
+                MenuItem.Act("Reset the timer", () => { runTime = 0; Msg("Timer reset"); }),
+                MenuItem.Tog("Kill counter", () => sKills, () => { sKills = !sKills; SaveSettings(); }),
+                MenuItem.Act("Reset the kill counter", () => { kills = 0; Msg("Kills reset"); }),
+                MenuItem.Tog("Big active-cheats list (good for videos)", () => sCheatList, () => { sCheatList = !sCheatList; SaveSettings(); }),
+                MenuItem.Hdr("Updates"),
+                MenuItem.Val("Version", () => updTag != null ? updTag + " is out - click to download" : VERSION + " (up to date)", () => OpenUrl(REPO_URL + "/releases/latest")),
+                MenuItem.Tog("Check for updates when the game starts", () => sUpdates, () => { sUpdates = !sUpdates; SaveSettings(); }),
+                MenuItem.Act("Show what's new", () => { Close(); newsOpen = true; newsAge = 0; }),
                 MenuItem.Hdr("Hidden stuff, favorites & hotkeys"),
                 MenuItem.Tog("Show hidden items (greyed out)", () => sShowHidden, () => { sShowHidden = !sShowHidden; SaveSettings(); RefilterAll(); }),
                 MenuItem.Act("Unhide everything", () => { hidden.Clear(); hiddenPages.Clear(); SaveSettings(); RefilterAll(); Msg("Everything visible again"); }),
@@ -869,6 +885,7 @@ class ModMenu : DrawableGameComponent
     {
         tGod = tMagic = tOneHit = tWeapons = tSlowmo = tNoCooldown = tTeamup = tMoney = tFreezeEnemies = tSkillPts = false;
         speedMul = 1f; sizeMul = 1f; frozenLoc.Clear();
+        ExtraOff();
         if (tHideHud) { tHideHud = false; try { R.SS("CharlieWin.debug.DebugCam", "hideHud", false); } catch { } }
         Msg("All cheats off");
     }
@@ -965,9 +982,10 @@ class ModMenu : DrawableGameComponent
         if (!InGame()) return;
         Array chars = Chars();
         object player = MainPlayer();
+        RefreshPlayerSets();
 
         if (tMoney && R.F(player, "cash") < 999999f) R.S(player, "cash", 999999f);
-        if (tSlowmo) R.SS("CharlieWin.Game1", "slowTime", 1f);
+        if (tSlowmo || cSlow) R.SS("CharlieWin.Game1", "slowTime", 1f);
         if (tSkillPts) { object lu = R.G(player, "levUp"); if (R.I(lu, "skillPoints") < 10) R.S(lu, "skillPoints", 10); }
         if (tNoCooldown)
         {
@@ -980,14 +998,15 @@ class ModMenu : DrawableGameComponent
             object c = chars.GetValue(i);
             if (c == null || !R.B(c, "exists") || !LocalHuman(c)) continue;
             if (tGod && R.F(c, "hp") > -0.5f) R.S(c, "hp", (float)R.C(c, "GetMaxHP"));
-            if (tMagic) R.S(c, "mp", (float)R.C(c, "GetMaxMP"));
+            if (tMagic || magicSet.Contains(c)) R.S(c, "mp", (float)R.C(c, "GetMaxMP"));
             if (tTeamup) R.S(R.G(c, "charTeamup"), "canTeam", true);
-            Scale(c, "runSpeed", speedMul, baseRun, lastRun, i);
-            Scale(c, "size", sizeMul, baseSize, lastSize, i);
+            Scale(c, "runSpeed", speedMul * cSpeed, baseRun, lastRun, i);
+            Scale(c, "size", sizeMul * cSize, baseSize, lastSize, i);
             if (tWeapons) KeepWeapon(c);
         }
 
-        if (tOneHit || tFreezeEnemies)
+        bool oneHit = tOneHit || cOneHit, freezeE = tFreezeEnemies || cFreeze;
+        if (oneHit || freezeE)
         {
             HashSet<object> seen = new HashSet<object>();
             for (int i = 4; i < chars.Length; i++)
@@ -996,12 +1015,12 @@ class ModMenu : DrawableGameComponent
                 if (c == null || !R.B(c, "exists")) continue;
                 if (Convert.ToInt32(R.G(c, "team")) == 0) continue;
                 if (R.B(c, "charmed") || R.B(c, "minion")) continue;
-                if (tOneHit && !R.B(c, "boss"))
+                if (oneHit && !R.B(c, "boss"))
                 {
                     int cr = R.I(c, "creature");
                     if (cr != 13 && cr != 14 && R.F(c, "hp") > 0.5f) R.S(c, "hp", 0.5f);
                 }
-                if (tFreezeEnemies && R.F(c, "hp") > 0)
+                if (freezeE && R.F(c, "hp") > 0)
                 {
                     seen.Add(c);
                     Vector3 cur = (Vector3)R.G(c, "loc");
@@ -1011,13 +1030,14 @@ class ModMenu : DrawableGameComponent
                     R.S(c, "traj", Vector3.Zero);
                 }
             }
-            if (tFreezeEnemies)
+            if (freezeE)
             {
                 List<object> gone = new List<object>();
                 foreach (object k in frozenLoc.Keys) if (!seen.Contains(k)) gone.Add(k);
                 foreach (object k in gone) frozenLoc.Remove(k);
             }
         }
+        ApplyExtra(chars);
     }
 
     void Scale(object c, string field, float mul, float[] baseV, float[] lastV, int i)
@@ -1056,7 +1076,9 @@ class ModMenu : DrawableGameComponent
 
     void BoostGodHp()
     {
-        if (!tGod || !InGame()) return;
+        if ((!tGod && godSet.Count == 0) || !InGame()) return;
+        foreach (object c in godSet) if (c != null && R.F(c, "hp") > -0.5f) R.S(c, "hp", GOD_HP);
+        if (!tGod) return;
         Array chars = Chars();
         for (int i = 0; i < 4 && i < chars.Length; i++)
         {
@@ -1075,6 +1097,7 @@ class ModMenu : DrawableGameComponent
         if (speedMul > 1.001f) l.Add("Speed " + X(speedMul, "0.##") + "x");
         if (Math.Abs(sizeMul - 1) > 0.001f) l.Add("Size " + X(sizeMul, "0.0") + "x");
         if (tSlowmo) l.Add("Slow-mo"); if (tHideHud) l.Add("No HUD");
+        ExtraActive(l);
         return l;
     }
 
@@ -1082,9 +1105,8 @@ class ModMenu : DrawableGameComponent
     void Open()
     {
         open = true; hintTime = 0;
-        prevMouseVisible = Game.IsMouseVisible;
-        Game.IsMouseVisible = false;
-        if (pages[page].Dynamic) pages[page].Items = null;
+        wheelOpen = false; placeMode = 0;
+        if (pages[page].Dynamic || pages[page].Rebuild) pages[page].Items = null;
         try { BlockGameInput(true); } catch (Exception e) { Launcher.Log("block: " + e); }
     }
     void Close()
@@ -1093,8 +1115,7 @@ class ModMenu : DrawableGameComponent
         open = false;
         ctxItem = null; bindItem = null;
         draggingSlider = draggingScroll = false;
-        Game.IsMouseVisible = prevMouseVisible;
-        try { BlockGameInput(false); } catch (Exception e) { Launcher.Log("unblock: " + e); }
+        try { if (!WantBlock()) BlockGameInput(false); } catch (Exception e) { Launcher.Log("unblock: " + e); }
         try { R.SS("CharlieWin.debug.DebugMgr", "stepEnabled", false); R.SS("CharlieWin.debug.DebugMgr", "stepping", false); } catch { }
     }
 
@@ -1107,12 +1128,14 @@ class ModMenu : DrawableGameComponent
             savedKb = (Keys[])kb.Clone(); savedM = (int[])mb.Clone();
             for (int i = 0; i < kb.Length; i++) kb[i] = Keys.None;
             for (int i = 0; i < mb.Length; i++) mb[i] = -1;
+            try { Buttons[] gb = (Buttons[])R.SG("flibitPort", "gpBindings"); savedGp = (Buttons[])gb.Clone(); for (int i = 0; i < gb.Length; i++) gb[i] = Buttons.BigButton; } catch { savedGp = null; }
         }
         else if (!block && savedKb != null)
         {
             Array.Copy(savedKb, kb, Math.Min(kb.Length, savedKb.Length));
             Array.Copy(savedM, mb, Math.Min(mb.Length, savedM.Length));
-            savedKb = null; savedM = null;
+            if (savedGp != null) { try { Buttons[] gb = (Buttons[])R.SG("flibitPort", "gpBindings"); Array.Copy(savedGp, gb, Math.Min(gb.Length, savedGp.Length)); } catch { } }
+            savedKb = null; savedM = null; savedGp = null;
         }
     }
 
@@ -1129,7 +1152,8 @@ class ModMenu : DrawableGameComponent
         panel = new RectF((W - pw) / 2, (H - ph) / 2 + slide, pw, ph);
         side = new RectF(panel.X, panel.Y, 240 * U, ph);
         content = new RectF(side.Right, panel.Y, pw - side.W, ph);
-        tabY0 = panel.Y + 124 * U; tabH = 40 * U;
+        tabY0 = panel.Y + 124 * U;
+        tabH = Math.Min(40 * U, (ph - 124 * U - 110 * U) / Math.Max(1, VisiblePages().Count));
         rowH = 50 * U;
         float listTop = content.Y + 112 * U, listBottom = content.Bottom - 64 * U;
         listR = new RectF(content.X + 26 * U, listTop, content.W - 52 * U, listBottom - listTop);
@@ -1180,7 +1204,7 @@ class ModMenu : DrawableGameComponent
         page = i;
         selHL = -1;
         ctxItem = null;
-        if (pages[page].Dynamic) pages[page].Items = null;
+        if (pages[page].Dynamic || pages[page].Rebuild) pages[page].Items = null;
         Cur();
     }
 
@@ -1288,15 +1312,25 @@ class ModMenu : DrawableGameComponent
         if (!introStarted && sb != null) { introStarted = true; if (sIntro) StartIntro(); }
         bool inIntro = introT >= 0;
         if (inIntro) UpdateIntro(ks, ms, dt);
+        lastDt = dt;
+        PollPads();
         try
         {
             if (Game.IsActive && !inIntro)
             {
-                if (bindItem != null && open) HandleBinding(ks);
-                else if (Pressed(ks, MenuKey)) { if (open) Close(); else Open(); }
-                else if (open) HandleMenuInput(ks, ms, dt);
-                else HandleHotkeys(ks);
+                if (newsOpen) HandleNews(ks, ms);
+                else if (numOpen) HandleNumber(ks, dt);
+                else if (bindItem != null && open) HandleBinding(ks);
+                else if (Pressed(ks, MenuKey) || PadMenuCombo()) { if (open) Close(); else { padActive = !Pressed(ks, MenuKey); Open(); } }
+                else if (open) { HandleMenuInput(ks, ms, dt); HandlePadMenu(dt); }
+                else if (placeMode != 0) HandlePlacement(ks, ms);
+                else
+                {
+                    HandleWheel(ks, ms);
+                    if (!wheelOpen) { HandleHotkeys(ks); HandleEmoteKeys(ks); HandleMidTp(ms); }
+                }
             }
+            else if (!Game.IsActive) wheelOpen = false;
 
             if (open && sFreeze && InGame())
             {
@@ -1311,6 +1345,7 @@ class ModMenu : DrawableGameComponent
         }
         catch (Exception e) { Launcher.Log("update: " + e); }
         try { ApplyCheats(); } catch (Exception e) { LogOnce("cheats: " + e.Message); }
+        ExtraTick(dt);
 
         openT = Approach(openT, open ? 1f : 0f, open ? 14f : 18f, dt);
         if (Math.Abs(openT - (open ? 1 : 0)) < 0.001f) openT = open ? 1 : 0;
@@ -1629,6 +1664,7 @@ class ModMenu : DrawableGameComponent
             }
         }
         catch (Exception e) { LogOnce("draw: " + e); try { sb.End(); } catch { } }
+        CountFrame();
         try { BoostGodHp(); } catch (Exception e) { LogOnce("god: " + e.Message); }
         base.Draw(gameTime);
     }
@@ -1811,8 +1847,9 @@ class ModMenu : DrawableGameComponent
         BeginNormal();
         if (openT <= 0.001f) DrawClosedOverlay(W, H);
         if (openT > 0.001f) DrawPanel(W, H, e);
+        DrawExtras(W, H);
         DrawToasts(W, H);
-        if (open && openT > 0.05f) DrawCursor(EaseOut(openT));
+        if ((open && openT > 0.05f && !padActive && !numOpen) || newsOpen) DrawCursor(newsOpen ? EaseOut(newsT) : EaseOut(openT));
         if (introT >= 0) DrawIntro(W, H);
         sb.End();
     }
@@ -1839,7 +1876,7 @@ class ModMenu : DrawableGameComponent
             Text(k, kx + 7 * u, y + 13 * u, 15 * u, Ink * a);
             return;
         }
-        if (sBadge)
+        if (sBadge && !sCheatList)
         {
             List<string> act = ActiveCheats();
             if (act.Count == 0) return;
@@ -1911,7 +1948,7 @@ class ModMenu : DrawableGameComponent
             Round(lr.X, lr.Y, lr.W, lr.H, 10 * U, new Color(255, 255, 255) * ((hot ? 0.10f : 0.05f) * a));
             Text("by qtjw", lr.X + 12 * U, lr.Y + 7 * U, 13 * U, TextMid * a);
             Text(CREDIT_SC_SHORT, lr.X + 12 * U, lr.Y + 25 * U, 13 * U, (hot ? TextHi : TextLo) * a);
-            Text("v3   " + MenuKeyNames[sMenuKey] + " to close", side.X + 26 * U, side.Bottom - 30 * U, 12 * U, TextLo * a);
+            Text(VERSION + "   " + (updTag != null ? "update " + updTag + " is out!" : MenuKeyNames[sMenuKey] + " to close"), side.X + 26 * U, side.Bottom - 30 * U, 12 * U, (updTag != null ? TextHi : TextLo) * a);
         }
 
         // page header
@@ -1959,10 +1996,21 @@ class ModMenu : DrawableGameComponent
         float fy = content.Bottom - 44 * U;
         Rect(content.X + 26 * U, fy - 14 * U, content.W - 52 * U, 1, new Color(255, 255, 255) * (0.06f * a));
         float kx = content.X + 30 * U;
-        Keycap("Click", "do it", ref kx, fy, a);
-        Keycap("Right-click", "favorite / hide / hotkey", ref kx, fy, a);
-        Keycap("Tab", "page", ref kx, fy, a);
-        if (p.Searchable) Keycap("A-Z", "search", ref kx, fy, a);
+        if (padActive)
+        {
+            Keycap("A", "do it", ref kx, fy, a);
+            Keycap("B", "back", ref kx, fy, a);
+            Keycap("LB / RB", "page", ref kx, fy, a);
+            Keycap("X", "favorite", ref kx, fy, a);
+            Keycap("Y", "more", ref kx, fy, a);
+        }
+        else
+        {
+            Keycap("Click", "do it", ref kx, fy, a);
+            Keycap("Right-click", "favorite / hide / hotkey", ref kx, fy, a);
+            Keycap("Tab", "page", ref kx, fy, a);
+            if (p.Searchable) Keycap("A-Z", "search", ref kx, fy, a);
+        }
 
         DrawContextMenu(a);
         DrawBindOverlay(W, H, a);

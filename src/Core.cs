@@ -17,6 +17,8 @@ static class Launcher
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
     public static string LogPath;
+    public static bool ModSaveActive;
+    public static string RealSaveDir, ActiveSaveDir, RestoredMsg;
 
     public static void Log(string s)
     {
@@ -54,6 +56,52 @@ static class Launcher
         catch (Exception e) { Log("steam: " + e.Message); }
     }
 
+    // Separate mod save (modsave=1 in modmenu.ini) and restoring a backup picked in the menu.
+    static void PrepareSaves(Assembly asm, string appDir)
+    {
+        try
+        {
+            FieldInfo sd = asm.GetType("flibitPort").GetField("SaveDir", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            string real = (string)sd.GetValue(null);
+            RealSaveDir = real; ActiveSaveDir = real;
+            string pend = Path.Combine(appDir, "modmenu_restore.txt");
+            if (File.Exists(pend))
+            {
+                string[] l = File.ReadAllLines(pend);
+                File.Delete(pend);
+                if (l.Length >= 2 && File.Exists(l[0]))
+                {
+                    Directory.CreateDirectory(l[1]);
+                    string dst = Path.Combine(l[1], "game.sav");
+                    if (File.Exists(dst)) File.Copy(dst, dst + ".before-restore", true);
+                    File.Copy(l[0], dst, true);
+                    RestoredMsg = Path.GetFileNameWithoutExtension(l[0]);
+                    Log("restored " + l[0] + " -> " + dst);
+                }
+            }
+            bool mod = false;
+            string ini = Path.Combine(appDir, "modmenu.ini");
+            if (File.Exists(ini)) foreach (string line in File.ReadAllLines(ini)) if (line.Trim() == "modsave=1") mod = true;
+            if (mod)
+            {
+                string target = Path.Combine(real, "ModSave");
+                if (!Directory.Exists(target))
+                {
+                    Directory.CreateDirectory(target);
+                    foreach (string f in new[] { "game.sav", "scores.sav" })
+                    {
+                        string src = Path.Combine(real, f);
+                        if (File.Exists(src)) File.Copy(src, Path.Combine(target, f));
+                    }
+                }
+                sd.SetValue(null, target);
+                ActiveSaveDir = target; ModSaveActive = true;
+                Log("using mod save: " + target);
+            }
+        }
+        catch (Exception e) { Log("saves: " + e.Message); }
+    }
+
     static void Main(string[] args)
     {
         string baseDir = AppDomain.CurrentDomain.BaseDirectory;
@@ -86,6 +134,7 @@ static class Launcher
                     Environment.SetEnvironmentVariable("SDL_AUDIODRIVER", "directsound");
                 }
             }
+            PrepareSaves(asm, logDir);
             Type g1 = asm.GetType("CharlieWin.Game1");
             using (Game game = (Game)Activator.CreateInstance(g1, true))
             {

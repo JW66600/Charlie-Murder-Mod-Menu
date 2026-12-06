@@ -1,4 +1,4 @@
-CHARLIE MURDER MOD MENU  (v3)
+CHARLIE MURDER MOD MENU  (v4)
 =============================
 
 START
@@ -7,9 +7,10 @@ START
   Steam shows you as "Playing Charlie Murder". If Steam is closed, it starts it for you.
 
 OPEN / CLOSE THE MENU
-  F1  (you can change this key in Settings)
+  Keyboard ..... F1  (you can change this key in Settings)
+  Controller ... press both sticks in (L3 + R3)
 
-CONTROLS
+KEYBOARD + MOUSE
   Mouse ............ click anything, drag sliders, scroll the list
   Right-click ...... add to favorites / hide it / give it a hotkey
   Tab or Left/Right  change page
@@ -17,17 +18,42 @@ CONTROLS
   Just type ........ search the page,  Backspace = delete
   Ctrl+F / Ctrl+H / Ctrl+K = favorite / hide / set hotkey for the selected row
 
+CONTROLLER (menu open)
+  D-pad / left stick ... move          A = do it      B = back
+  LB / RB .............. change page   X = favorite   Y = more options
+  LT / RT .............. jump down/up a page of rows
+
+QUICK WHEEL
+  Hold C (changeable) for a wheel of your favorites. Let go on the one you want.
+
+EMOTES (keyboard players)
+  G = wave, H = hooray, N = shrug   (change or turn off in Settings > Keys)
+
 HOTKEYS
   Right-click a cheat > "Set hotkey...", then press F2-F12, a numpad key,
   Insert, Home, End, PgUp, PgDn or Delete. It works while the menu is closed.
 
-HIDDEN STUFF
-  Settings > "Unhide everything" brings back anything you hid.
-  Settings also lets you hide whole pages from the sidebar.
-
 PAGES
-  Favorites, Cheats, Player, Items, Weapons, Enemies, Gear, Food & Drink,
-  Relics, Teleport, World, Settings
+  Favorites, Cheats, Player, Players (P1-P4), Items, Weapons, Enemies, Gear,
+  Food & Drink, Relics, Teleport, World, Fun, Saves, Settings
+
+WHAT'S NEW IN V4
+  - Controller support for the whole menu
+  - Players page: cheats for players 2-4, revive / heal everyone, auto-revive
+  - Fun page: chaos mode, horde mode (with best wave), boss rush
+  - Weapons, enemies and teleports sorted into sections
+  - Spawn enemies where you click, and pick how many
+  - Teleport to where you click (or middle mouse button)
+  - Set exact money, level, skill points and stats
+  - Your damage and enemy toughness sliders
+  - FPS, timer, kill counter and active cheats list (Settings > On screen)
+  - Saves page: separate mod save, backups, restore
+  - Tells you when a new version is out
+
+SAVES
+  Saves > "Use a separate mod save" keeps your real save clean.
+  Saves > "Back up now" makes a copy you can restore later.
+  Backups go to: %APPDATA%\CharlieMurder\ModMenu Backups
 
 NOTES
   - Most things need you to be in a level.
