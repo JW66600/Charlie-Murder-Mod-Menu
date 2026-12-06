@@ -1,0 +1,19 @@
+CHARLIE MURDER MOD MENU (v3) - free
+
+You need: Charlie Murder on Steam (PC).
+
+INSTALL
+  1. Unzip this whole folder somewhere (right-click > Extract All).
+  2. Double-click INSTALL.bat.
+     If Windows says "Windows protected your PC", click "More info" > "Run anyway".
+  3. Play with the new desktop shortcut "Charlie Murder (Mod Menu)".
+     Press F1 in game to open the menu.
+
+Steam still shows you as "Playing Charlie Murder", so friends can join you.
+Your normal game files are never changed, and your save is backed up on install.
+
+REMOVE
+  Run "REMOVE MOD MENU.bat" in the game's ModMenu folder.
+
+Playing online: everyone who wants the menu needs to install it.
+Use it with people who are fine with mods.

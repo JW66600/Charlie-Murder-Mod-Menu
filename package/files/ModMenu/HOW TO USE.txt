@@ -1,0 +1,39 @@
+CHARLIE MURDER MOD MENU  (v3)
+=============================
+
+START
+  Double-click "Charlie Murder (Mod Menu)" on the desktop
+  (or CharlieMurder_ModMenu.exe in the game folder).
+  Steam shows you as "Playing Charlie Murder". If Steam is closed, it starts it for you.
+
+OPEN / CLOSE THE MENU
+  F1  (you can change this key in Settings)
+
+CONTROLS
+  Mouse ............ click anything, drag sliders, scroll the list
+  Right-click ...... add to favorites / hide it / give it a hotkey
+  Tab or Left/Right  change page
+  Up / Down ........ move,  Enter = do it
+  Just type ........ search the page,  Backspace = delete
+  Ctrl+F / Ctrl+H / Ctrl+K = favorite / hide / set hotkey for the selected row
+
+HOTKEYS
+  Right-click a cheat > "Set hotkey...", then press F2-F12, a numpad key,
+  Insert, Home, End, PgUp, PgDn or Delete. It works while the menu is closed.
+
+HIDDEN STUFF
+  Settings > "Unhide everything" brings back anything you hid.
+  Settings also lets you hide whole pages from the sidebar.
+
+PAGES
+  Favorites, Cheats, Player, Items, Weapons, Enemies, Gear, Food & Drink,
+  Relics, Teleport, World, Settings
+
+NOTES
+  - Most things need you to be in a level.
+  - "World > Hidden events" are the game's own test scenes. They can get weird.
+  - Your save was backed up before the first use:
+    %APPDATA%\CharlieMurder\game.sav.backup-before-modmenu
+
+REMOVE
+  Run "REMOVE MOD MENU.bat" in this folder. The normal game is never changed.
