@@ -141,6 +141,7 @@ partial class ModMenu : DrawableGameComponent
     public ModMenu(Game g, Assembly asm) : base(g)
     {
         R.Asm = asm;
+        Current = this;
         DrawOrder = 100000;
         UpdateOrder = 100000;
         LoadSettings();
@@ -870,10 +871,6 @@ partial class ModMenu : DrawableGameComponent
                 MenuItem.Tog("Kill counter", () => sKills, () => { sKills = !sKills; SaveSettings(); }),
                 MenuItem.Act("Reset the kill counter", () => { kills = 0; Msg("Kills reset"); }),
                 MenuItem.Tog("Big active-cheats list (good for videos)", () => sCheatList, () => { sCheatList = !sCheatList; SaveSettings(); }),
-                MenuItem.Hdr("Updates"),
-                MenuItem.Val("Version", () => updTag != null ? updTag + " is out - click to download" : VERSION + " (up to date)", () => OpenUrl(REPO_URL + "/releases/latest")),
-                MenuItem.Tog("Check for updates when the game starts", () => sUpdates, () => { sUpdates = !sUpdates; SaveSettings(); }),
-                MenuItem.Act("Show what's new", () => { Close(); newsOpen = true; newsAge = 0; }),
                 MenuItem.Hdr("Hidden stuff, favorites & hotkeys"),
                 MenuItem.Tog("Show hidden items (greyed out)", () => sShowHidden, () => { sShowHidden = !sShowHidden; SaveSettings(); RefilterAll(); }),
                 MenuItem.Act("Unhide everything", () => { hidden.Clear(); hiddenPages.Clear(); SaveSettings(); RefilterAll(); Msg("Everything visible again"); }),
@@ -887,6 +884,8 @@ partial class ModMenu : DrawableGameComponent
                 string t = pg.Title;
                 l.Add(MenuItem.Tog("Show '" + t + "'", () => !hiddenPages.Contains(t), () => { if (hiddenPages.Contains(t)) hiddenPages.Remove(t); else hiddenPages.Add(t); SaveSettings(); }));
             }
+            l.AddRange(UpdateRows());
+            l.AddRange(HelpRows());
             l.Add(MenuItem.Hdr("Reset"));
             l.Add(MenuItem.Act("Turn every cheat off", () => AllCheatsOff()));
             return l;
@@ -1369,8 +1368,9 @@ partial class ModMenu : DrawableGameComponent
             }
         }
         catch (Exception e) { Launcher.Log("update: " + e); }
-        try { ApplyCheats(); } catch (Exception e) { LogOnce("cheats: " + e.Message); }
+        Guarded("Cheats", ApplyCheats, () => AllCheatsOff());
         ExtraTick(dt);
+        SafetyTick();
 
         openT = Approach(openT, open ? 1f : 0f, open ? 14f : 18f, dt);
         if (Math.Abs(openT - (open ? 1 : 0)) < 0.001f) openT = open ? 1 : 0;

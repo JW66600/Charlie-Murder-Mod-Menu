@@ -1,4 +1,4 @@
-CHARLIE MURDER MOD MENU  (v5)
+CHARLIE MURDER MOD MENU  (v6)
 =============================
 
 START
@@ -44,7 +44,21 @@ PAGES
   Favorites, Cheats, Player, Players (P1-P4), Items, Weapons, Enemies, Gear,
   Gear editor, Food & Drink, Relics, Teleport, World, Fun, Mutators, Saves, Settings
 
-WHAT'S NEW IN V5
+UPDATES
+  Settings > Updates > "Install the update" downloads the new version and installs it.
+  Then click it again to restart the game. Nothing else to do.
+
+IF SOMETHING BREAKS
+  If the game hits an error, the menu turns every mod off and keeps the game running.
+  A crash report is saved: Settings > Help > "Open the crash reports folder".
+  Send that file if you report a bug.
+
+WHAT'S NEW IN V6
+  - One-click updates (Settings > Updates)
+  - Your save backs itself up every time you start the game (keeps the last 5)
+  - Crash protection + crash reports
+
+V5
   - Photo mode (freeze, free camera, save pictures)
   - Mutators: low gravity, exploding enemies, pinata, vampire, glass cannon,
     enemy size + speed sliders
@@ -65,6 +79,7 @@ V4
   - Tells you when a new version is out
 
 SAVES
+  Your save is backed up automatically every time you start (the last 5 are kept).
   Saves > "Use a separate mod save" keeps your real save clean.
   Saves > "Back up now" makes a copy you can restore later.
   Backups go to: %APPDATA%\CharlieMurder\ModMenu Backups

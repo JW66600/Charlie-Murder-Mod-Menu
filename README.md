@@ -9,7 +9,9 @@
 
 **Cheats** – God mode, infinite magic, no magic cooldown, team-up always ready, one-hit kills, freeze enemies, unbreakable weapons + infinite ammo, infinite money, endless skill points, run speed slider, player size slider, slow motion, hide HUD, motion blur / bloom / glow / leaves toggles
 
-**New in v5** – Photo mode (freeze the game, move/zoom the camera, save clean screenshots), Mutators (low gravity, exploding enemies, pinata enemies, vampire, glass cannon, enemy size and speed sliders), Gear editor (change strength/speed/defense/AnarChi, rarity and effects on anything you wear), and every keybind now takes any key
+**New in v6** – One-click updates (Settings > Updates > Install), your save backs itself up every time you start the game (keeps the last 5), and crash protection: if the game hits an error the menu turns every mod off, keeps the game running and saves a crash report (Settings > Help)
+
+**v5** – Photo mode (freeze the game, move/zoom the camera, save clean screenshots), Mutators (low gravity, exploding enemies, pinata enemies, vampire, glass cannon, enemy size and speed sliders), Gear editor (change strength/speed/defense/AnarChi, rarity and effects on anything you wear), and every keybind now takes any key
 
 **v4** – Controller support (L3 + R3 opens it), cheats for players 2–4 with revive / heal everyone and auto-revive, chaos mode, horde mode, boss rush, weapons / enemies / teleports sorted into sections, spawn enemies where you click (and how many), teleport to where you click, exact money / level / stat editor, damage and enemy toughness sliders, quick wheel (hold C), wave / hooray / shrug emotes on G / H / N, FPS / timer / kill counter, active cheats list, separate mod save with backups and restore, update check
 
@@ -60,7 +62,7 @@ The installer finds the game in any Steam library, backs up your save once (`%AP
 Needs only Windows (uses the C# compiler built into .NET Framework 4). Run `src/build.bat`, or:
 
 ```
-csc -platform:anycpu -target:winexe -optimize "-r:<game folder>\FNA.dll" -out:CharlieMurder_ModMenu.exe Core.cs Menu.cs Extra.cs V5.cs
+csc -platform:anycpu -target:winexe -optimize "-r:<game folder>\FNA.dll" -out:CharlieMurder_ModMenu.exe Core.cs Menu.cs Extra.cs V5.cs V6.cs -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll
 ```
 
 ## Notes

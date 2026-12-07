@@ -15,19 +15,18 @@ using Microsoft.Xna.Framework.Input;
 
 partial class ModMenu
 {
-    const string VERSION = "v5";
-    const int VERSION_NUM = 5;
+    const string VERSION = "v6";
+    const int VERSION_NUM = 6;
     const string REPO_URL = "https://github.com/JW66600/Charlie-Murder-Mod-Menu";
     const string REPO_API = "https://api.github.com/repos/JW66600/Charlie-Murder-Mod-Menu/releases/latest";
 
     static readonly string[] NEWS = {
-        "Photo mode - freeze the game, move the camera, save pictures",
-        "Mutators page - low gravity, exploding enemies, pinata,",
-        "   vampire, glass cannon, enemy size and speed",
-        "Gear editor - change the stats and effects on what you wear",
-        "Spawning enemies where you click works better",
-        "(v4) Controller, players 2-4, chaos / horde / boss rush,",
-        "   quick wheel, mod save + backups, exact values"
+        "One-click updates - Settings > Updates > Install",
+        "Your save backs itself up every time you start the game",
+        "   (keeps the last 5 - Saves page to restore one)",
+        "If the game breaks, the menu turns mods off and keeps it running",
+        "   and saves a crash report (Settings > Help)",
+        "(v5) Photo mode, mutators, gear editor, any key for keybinds"
     };
 
     // ---------- extra settings ----------
@@ -50,6 +49,7 @@ partial class ModMenu
         {
             case "modsave": sModSave = v == "1"; return true;
             case "updates": sUpdates = v == "1"; return true;
+            case "autobackup": sAutoBackup = v == "1"; return true;
             case "fps": sFps = v == "1"; return true;
             case "timer": sTimer = v == "1"; return true;
             case "kills": sKills = v == "1"; return true;
@@ -78,6 +78,7 @@ partial class ModMenu
     {
         b.Append("modsave=" + (sModSave ? 1 : 0) + "\n");
         b.Append("updates=" + (sUpdates ? 1 : 0) + "\n");
+        b.Append("autobackup=" + (sAutoBackup ? 1 : 0) + "\n");
         b.Append("fps=" + (sFps ? 1 : 0) + "\n");
         b.Append("timer=" + (sTimer ? 1 : 0) + "\n");
         b.Append("kills=" + (sKills ? 1 : 0) + "\n");
@@ -782,7 +783,7 @@ partial class ModMenu
             foreach (object k in lastHp.Keys) if (!seen.Contains(k)) gone.Add(k);
             foreach (object k in gone) lastHp.Remove(k);
         }
-        try { MutTick(chars); } catch (Exception e) { LogOnce("mutators: " + e.Message); }
+        Guarded("Mutators", () => MutTick(chars), () => MutOff());
     }
 
     // ---------- input blocking / holding pad players ----------
@@ -1033,6 +1034,7 @@ partial class ModMenu
             MenuItem.Tog("Use a separate save while modding (restart to switch)", () => sModSave, () => { sModSave = !sModSave; SaveSettings(); Msg("Restart the game to switch saves"); }),
             MenuItem.Val("Save in use right now", () => Launcher.ModSaveActive ? "Mod save" : "Normal save", () => Msg(Launcher.ModSaveActive ? "Your normal save is safe - this is a copy" : "This is your normal save")),
             MenuItem.Hdr("Backups"),
+            MenuItem.Tog("Back up automatically when the game starts (keeps " + Safety.AUTO_KEEP + ")", () => sAutoBackup, () => { sAutoBackup = !sAutoBackup; SaveSettings(); }),
             MenuItem.Act("Back up my save now", () => DoBackup()),
             MenuItem.Act("Open the backups folder", () => { Directory.CreateDirectory(BackupsDir); OpenUrl(BackupsDir); }),
         };
@@ -1079,9 +1081,10 @@ partial class ModMenu
     volatile string updTag; bool updToast, newsShown, restoredToast;
     bool newsOpen; float newsT, newsAge;
 
-    void StartUpdateCheck()
+    void StartUpdateCheck() { StartUpdateCheck(false); }
+    void StartUpdateCheck(bool force)
     {
-        if (!sUpdates) return;
+        if (!sUpdates && !force) { updChecking = false; return; }
         Thread t = new Thread(() =>
         {
             try
@@ -1102,10 +1105,12 @@ partial class ModMenu
                     StringBuilder digits = new StringBuilder();
                     foreach (char c in tag) { if (char.IsDigit(c)) digits.Append(c); else if (digits.Length > 0) break; }
                     int n;
-                    if (int.TryParse(digits.ToString(), out n) && n > VERSION_NUM) updTag = tag;
+                    if (int.TryParse(digits.ToString(), out n) && n > VERSION_NUM) { updAsset = FindZipUrl(js); updTag = tag; }
+                    else if (force) threadMsg = "You're on the newest version";
                 }
             }
-            catch (Exception e) { Launcher.Log("update check: " + e.Message); }
+            catch (Exception e) { Launcher.Log("update check: " + e.Message); if (force) threadMsg = "!Couldn't check - no internet?"; }
+            updChecking = false;
         });
         t.IsBackground = true;
         t.Start();
@@ -1118,18 +1123,18 @@ partial class ModMenu
         if (!updStarted) { updStarted = true; StartUpdateCheck(); }
         bool introDone = introStarted && introT < 0;
         if (introDone && !restoredToast) { restoredToast = true; if (Launcher.RestoredMsg != null) Msg("Backup restored: " + Launcher.RestoredMsg); }
-        if (introDone && updTag != null && !updToast && !newsOpen) { updToast = true; Msg("Update " + updTag + " is out! Menu > Settings to get it"); }
+        if (introDone && updTag != null && !updToast && !newsOpen) { updToast = true; Msg("Update " + updTag + " is out! Settings > Updates > Install"); }
         if (introDone && !newsShown && lastVer < VERSION_NUM && time > 1.5f) { newsShown = true; newsOpen = true; newsAge = 0; }
         newsT = Approach(newsT, newsOpen ? 1 : 0, 14f, dt);
         wheelT = Approach(wheelT, wheelOpen ? 1 : 0, 20f, dt);
         numT = Approach(numT, numOpen ? 1 : 0, 18f, dt);
         if (newsOpen) newsAge += dt;
         if (exitTimer > 0) { exitTimer -= dt; if (exitTimer <= 0) { try { BlockGameInput(false); } catch { } Game.Exit(); } }
-        try { ChaosTick(dt); } catch (Exception e) { LogOnce("chaos tick: " + e.Message); }
-        try { HordeTick(dt); } catch (Exception e) { LogOnce("horde tick: " + e.Message); }
+        Guarded("Chaos mode", () => ChaosTick(dt), () => { tChaos = false; ChaosEnd(); });
+        Guarded("Horde mode", () => HordeTick(dt), () => { tHorde = false; tBossRush = false; });
         try { if (pending.Count > 0 && InGame()) PendingTick(); } catch { }
         if (sTimer && InLevel()) runTime += dt;
-        try { PhotoTick(dt); } catch (Exception e) { LogOnce("photo tick: " + e.Message); }
+        Guarded("Photo mode", () => PhotoTick(dt), () => StopPhoto());
         try { UpdateBlocking(); } catch (Exception e) { LogOnce("blocking: " + e.Message); }
     }
 

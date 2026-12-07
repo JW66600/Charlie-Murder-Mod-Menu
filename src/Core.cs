@@ -108,6 +108,7 @@ static class Launcher
         string logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CharlieMurder");
         try { Directory.CreateDirectory(logDir); } catch { }
         LogPath = Path.Combine(logDir, "modmenu.log");
+        Safety.Startup(logDir, args);
         try { File.WriteAllText(LogPath, "Charlie Murder Mod Menu log" + Environment.NewLine); } catch { }
 
         Environment.CurrentDirectory = baseDir;
@@ -135,16 +136,19 @@ static class Launcher
                 }
             }
             PrepareSaves(asm, logDir);
+            Safety.AutoBackup();
             Type g1 = asm.GetType("CharlieWin.Game1");
             using (Game game = (Game)Activator.CreateInstance(g1, true))
             {
                 game.Components.Add(new ModMenu(game, asm));
-                game.Run();
+                Safety.Run(game);
             }
         }
         catch (Exception e)
         {
             Log("CRASH: " + e);
+            if (!Safety.GaveUp) Safety.WriteReport(e is TargetInvocationException && e.InnerException != null ? e.InnerException : e, "the game crashed");
+            Safety.MarkCrashed();
             try
             {
                 Exception inner = e is TargetInvocationException && e.InnerException != null ? e.InnerException : e;
