@@ -15,18 +15,17 @@ using Microsoft.Xna.Framework.Input;
 
 partial class ModMenu
 {
-    const string VERSION = "v6";
-    const int VERSION_NUM = 6;
+    const string VERSION = "v7";
+    const int VERSION_NUM = 7;
     const string REPO_URL = "https://github.com/JW66600/Charlie-Murder-Mod-Menu";
     const string REPO_API = "https://api.github.com/repos/JW66600/Charlie-Murder-Mod-Menu/releases/latest";
 
     static readonly string[] NEWS = {
-        "One-click updates - Settings > Updates > Install",
-        "Your save backs itself up every time you start the game",
-        "   (keeps the last 5 - Saves page to restore one)",
-        "If the game breaks, the menu turns mods off and keeps it running",
-        "   and saves a crash report (Settings > Help)",
-        "(v5) Photo mode, mutators, gear editor, any key for keybinds"
+        "Brand new launch intro - turn your sound up",
+        "   (Settings > Intro > Play the intro now to see it again)",
+        "Custom cursor on the game's own menus too (Settings > Cursor)",
+        "The menu is sorted into sections: You, Loot, World, Mod",
+        "(v6) One-click updates - Settings > Updates > Install"
     };
 
     // ---------- extra settings ----------
@@ -793,6 +792,18 @@ partial class ModMenu
     bool WantBlock() { return open || placeMode != 0 || wheelOpen || newsOpen || numOpen || photo; }
     bool WantCursor() { return open || placeMode != 0 || newsOpen || (photo && photoHint); }
 
+    // the game is on one of its own menus (title / pause / options)
+    bool GameMenuShowing()
+    {
+        try
+        {
+            if (Convert.ToInt32(R.SG("CharlieWin.GameStateManager", "gameState")) == 0) return true;
+            object p = R.SG("CharlieWin.GameStateManager", "pause");
+            return p is bool ? (bool)p : Convert.ToInt32(p) != 0;
+        }
+        catch { return false; }
+    }
+
     void UpdateBlocking()
     {
         bool want = WantBlock();
@@ -802,9 +813,17 @@ partial class ModMenu
             else if (!want && savedKb != null) BlockGameInput(false);
         }
         catch (Exception e) { LogOnce("block2: " + e.Message); }
-        bool wc = WantCursor();
-        if (wc && !cursorHidden) { savedMouseVis = Game.IsMouseVisible; Game.IsMouseVisible = false; cursorHidden = true; }
-        else if (!wc && cursorHidden) { Game.IsMouseVisible = savedMouseVis; cursorHidden = false; }
+        // cursor: the custom one in the mod menu (or the normal one if it's turned off), and on the game's own menus
+        MouseState cms = Mouse.GetState();
+        Vector2 mp = new Vector2(cms.X, cms.Y);
+        if ((mp - lastMousePos).LengthSquared() > 4 || cms.LeftButton == ButtonState.Pressed) { lastMouseMove = time; lastMousePos = mp; }
+        bool gameCur = !WantCursor() && sCursor && sCursorGame && introT < 0 && Game.IsActive && GameMenuShowing()
+            && (!sCursorHide || time - lastMouseMove < 2.5f);
+        gameCurA = Approach(gameCurA, gameCur ? 1 : 0, gameCur ? 14f : 5f, 1f / 60f);
+        bool wc = WantCursor() || gameCurA > 0.01f;
+        if (wc && !cursorHidden) { savedMouseVis = Game.IsMouseVisible; cursorHidden = true; }
+        if (wc) Game.IsMouseVisible = WantCursor() && !sCursor;      // custom cursor off = normal windows cursor in the mod menu
+        else if (cursorHidden) { Game.IsMouseVisible = savedMouseVis; cursorHidden = false; }
 
         // controller players can't be blocked through bindings for the sticks, so hold them in place
         if (savedKb != null && InGame())
@@ -1322,7 +1341,9 @@ partial class ModMenu
         lr.Y += (1 - e) * 24 * U;
         bool hot = lr.Contains(mouse);
         Round(lr.X, lr.Y, lr.W, lr.H, 12 * U, new Color(255, 255, 255) * ((hot ? 0.12f : 0.06f) * e));
-        Text("Made by qtjw  -  go listen: " + CREDIT_SC_SHORT, lr.X + 16 * U, lr.Y + 12 * U, 16 * U, (hot ? TextHi : TextMid) * e);
+        float ax = pfp != null ? 50 * U : 16 * U;
+        if (pfp != null) Avatar(lr.X + 26 * U, lr.Y + lr.H / 2, 15 * U, e);
+        Text("Made by qtjw  -  go listen: " + CREDIT_SC_SHORT, lr.X + ax, lr.Y + 12 * U, 16 * U, (hot ? TextHi : TextMid) * e);
         string hint = newsAge < 0.5f ? "" : "Press any key or click to close";
         Text(hint, x + w / 2 - TextW(hint, 13 * U) / 2, y + h - 30 * U, 13 * U, TextLo * e);
     }

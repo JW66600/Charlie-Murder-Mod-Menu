@@ -1,15 +1,14 @@
-**Charlie Murder Mod Menu v6.** Press **F1** in game (or **L3 + R3** on a controller).
+**Charlie Murder Mod Menu v7.** Press **F1** in game (or **L3 + R3** on a controller).
 
 ### Install / update
-1. Download **Charlie.Murder.Mod.Menu.v6.zip** below and unzip it.
-2. Run `INSTALL.bat` (if Windows warns you: **More info → Run anyway**). Updating over an older version is fine, your settings stay.
-3. Play with the **Charlie Murder (Mod Menu)** desktop shortcut.
+- **Already on v6?** In game: **Settings > Updates > Install**, then restart. Done.
+- **New install:** download **Charlie.Murder.Mod.Menu.v7.zip** below, unzip it, run `INSTALL.bat` (if Windows warns you: **More info → Run anyway**), then play with the **Charlie Murder (Mod Menu)** desktop shortcut. Updating over an older version is fine, your settings stay.
 
-From v6 on you can update right from the game: **Settings > Updates > Install**.
+### New in v7
+- **Brand new launch intro** set to my song *fraud*: the logo slams in on the beat, then the little demon pulls a gun, racks it, screams at you and shoots the screen, and the shot cuts straight into the game. Press any key once the prompt shows up. Turn it (or its sound) off in **Settings > Intro**
+- **Custom cursor on the game's own menus** (title + pause), plus a new **Settings > Cursor** section: on/off, size, logo badge, show it on game menus, hide it when the mouse stops
+- **Cleaner menu**: the sidebar is sorted into sections (You, Loot, World, Mod) and Settings is reorganized
 
-### New in v6
-- **One-click updates**: when a new version is out, Settings > Updates > Install downloads and installs it, then restarts the game for you
-- **Automatic save backups**: your save is backed up every time you start the game (keeps the last 5, restore them from the Saves page)
-- **Crash protection**: if the game hits an error, the menu turns every mod off and keeps the game running instead of crashing. A crash report is saved (Settings > Help) so bugs can actually get fixed
+The demon in the intro uses the game's own art, loaded from your install while it runs. Nothing from the game is copied or shipped, and no game files are changed.
 
 Made by **qtjw** · [SoundCloud](https://soundcloud.com/qtjw) · [Steam](https://steamcommunity.com/id/hqjw/)

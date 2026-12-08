@@ -9,7 +9,9 @@
 
 **Cheats** – God mode, infinite magic, no magic cooldown, team-up always ready, one-hit kills, freeze enemies, unbreakable weapons + infinite ammo, infinite money, endless skill points, run speed slider, player size slider, slow motion, hide HUD, motion blur / bloom / glow / leaves toggles
 
-**New in v6** – One-click updates (Settings > Updates > Install), your save backs itself up every time you start the game (keeps the last 5), and crash protection: if the game hits an error the menu turns every mod off, keeps the game running and saves a crash report (Settings > Help)
+**New in v7** – A brand new launch intro set to my song "fraud": the logo's little demon pulls a gun, racks it, screams and shoots the screen, and the shot cuts straight into the game (press any key once it shows up, or turn the intro off in Settings > Intro). The custom cursor now also shows on the game's own title and pause menus, with its own Settings > Cursor section (on/off, size, logo badge, hide when idle), and the sidebar is sorted into sections (You, Loot, World, Mod)
+
+**v6** – One-click updates (Settings > Updates > Install), your save backs itself up every time you start the game (keeps the last 5), and crash protection: if the game hits an error the menu turns every mod off, keeps the game running and saves a crash report (Settings > Help)
 
 **v5** – Photo mode (freeze the game, move/zoom the camera, save clean screenshots), Mutators (low gravity, exploding enemies, pinata enemies, vampire, glass cannon, enemy size and speed sliders), Gear editor (change strength/speed/defense/AnarChi, rarity and effects on anything you wear), and every keybind now takes any key
 
@@ -62,7 +64,7 @@ The installer finds the game in any Steam library, backs up your save once (`%AP
 Needs only Windows (uses the C# compiler built into .NET Framework 4). Run `src/build.bat`, or:
 
 ```
-csc -platform:anycpu -target:winexe -optimize "-r:<game folder>\FNA.dll" -out:CharlieMurder_ModMenu.exe Core.cs Menu.cs Extra.cs V5.cs V6.cs -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll
+csc -platform:anycpu -target:winexe -optimize "-r:<game folder>\FNA.dll" -out:CharlieMurder_ModMenu.exe Core.cs Menu.cs Extra.cs V5.cs V6.cs Intro.cs -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll
 ```
 
 ## Notes

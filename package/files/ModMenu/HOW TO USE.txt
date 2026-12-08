@@ -1,4 +1,4 @@
-CHARLIE MURDER MOD MENU  (v6)
+CHARLIE MURDER MOD MENU  (v7)
 =============================
 
 START
@@ -40,9 +40,20 @@ PHOTO MODE
   Controller: stick move, LT/RT zoom, A save, Y freeze, X hide tips, B exit.
   Pictures go to: Pictures\Charlie Murder Photos
 
-PAGES
-  Favorites, Cheats, Player, Players (P1-P4), Items, Weapons, Enemies, Gear,
-  Gear editor, Food & Drink, Relics, Teleport, World, Fun, Mutators, Saves, Settings
+PAGES (sorted into sections in the sidebar)
+  YOU ..... Favorites, Cheats, Player, Players (P1-P4)
+  LOOT .... Items, Weapons, Gear, Gear editor, Food & Drink, Relics
+  WORLD ... Enemies, Teleport, World, Fun, Mutators
+  MOD ..... Saves, Credits, Settings
+
+CURSOR
+  The menu has its own cursor, and it also shows on the game's title and pause menus.
+  Settings > Cursor: turn it on/off, show it on game menus or not, size, logo badge,
+  and hide it when you stop moving the mouse.
+
+INTRO
+  Plays when the game starts. Press any key once "PRESS ANY KEY TO CONTINUE" shows up.
+  Turn it (or its sound) off in Settings > Intro. "Play the intro now" shows it again.
 
 UPDATES
   Settings > Updates > "Install the update" downloads the new version and installs it.
@@ -53,7 +64,12 @@ IF SOMETHING BREAKS
   A crash report is saved: Settings > Help > "Open the crash reports folder".
   Send that file if you report a bug.
 
-WHAT'S NEW IN V6
+WHAT'S NEW IN V7
+  - Brand new launch intro (the demon pulls a gun, screams and shoots the screen)
+  - Custom cursor on the game's own menus + Settings > Cursor
+  - The menu is sorted into sections (You, Loot, World, Mod)
+
+V6
   - One-click updates (Settings > Updates)
   - Your save backs itself up every time you start the game (keeps the last 5)
   - Crash protection + crash reports

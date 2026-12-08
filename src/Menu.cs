@@ -63,6 +63,9 @@ partial class ModMenu : DrawableGameComponent
     SpriteBatch sb;
     Texture2D white, circle, shadow, logo, arrow;
     float cursorPress;
+    // custom cursor settings
+    bool sCursor = true, sCursorGame = true, sCursorBadge = true, sCursorHide = true;
+    float sCursorSize = 1f, gameCurA, lastMouseMove = -99; Vector2 lastMousePos;
     SpriteFont font;
     HashSet<char> fontChars;
     KeyboardState prevKs;
@@ -97,7 +100,6 @@ partial class ModMenu : DrawableGameComponent
     // launch intro
     float introT = -1; bool introStarted, introSkip;
     SoundEffect introSfx; SoundEffectInstance introInst;
-    const float INTRO_LEN = 3.4f, INTRO_HIT = 0.45f;
     int sShade = 0; Keys menuKey = Keys.F1;
     float sScale = 1f;
     HashSet<string> hidden = new HashSet<string>();
@@ -186,6 +188,11 @@ partial class ModMenu : DrawableGameComponent
                 else if (k == "showhidden") sShowHidden = v == "1";
                 else if (k == "intro") sIntro = v == "1";
                 else if (k == "introsound") sIntroSound = v == "1";
+                else if (k == "cursor") sCursor = v == "1";
+                else if (k == "cursorgame") sCursorGame = v == "1";
+                else if (k == "cursorbadge") sCursorBadge = v == "1";
+                else if (k == "cursorhide") sCursorHide = v == "1";
+                else if (k == "cursorsize" && float.TryParse(v, System.Globalization.NumberStyles.Float, Inv, out f)) sCursorSize = MathHelper.Clamp(f, 0.6f, 1.8f);
                 else if ((k == "shade" || k == "accent") && int.TryParse(v, out n) && n >= 0 && n < Shades.Length) sShade = n;
                 else if (k == "menukey" && int.TryParse(v, out n) && n >= 0 && n < MenuKeys.Length) menuKey = MenuKeys[n];
                 else if (k == "k_menu" && int.TryParse(v, out n) && n > 0) menuKey = (Keys)n;
@@ -219,6 +226,11 @@ partial class ModMenu : DrawableGameComponent
             b.Append("showhidden=" + (sShowHidden ? 1 : 0) + "\n");
             b.Append("intro=" + (sIntro ? 1 : 0) + "\n");
             b.Append("introsound=" + (sIntroSound ? 1 : 0) + "\n");
+            b.Append("cursor=" + (sCursor ? 1 : 0) + "\n");
+            b.Append("cursorgame=" + (sCursorGame ? 1 : 0) + "\n");
+            b.Append("cursorbadge=" + (sCursorBadge ? 1 : 0) + "\n");
+            b.Append("cursorhide=" + (sCursorHide ? 1 : 0) + "\n");
+            b.Append("cursorsize=" + sCursorSize.ToString(Inv) + "\n");
             b.Append("shade=" + sShade + "\n");
             b.Append("k_menu=" + (int)menuKey + "\n");
             b.Append("scale=" + sScale.ToString(Inv) + "\n");
@@ -243,6 +255,8 @@ partial class ModMenu : DrawableGameComponent
         arrow = MakeArrow();
         try { logo = LoadLogo(Path.Combine(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ModMenu"), "logo.png")); }
         catch (Exception e) { Launcher.Log("logo: " + e.Message); }
+        try { pfp = LoadAvatar(Path.Combine(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ModMenu"), "pfp.png")); }
+        catch (Exception e) { Launcher.Log("pfp: " + e.Message); }
         try { Game.Window.Title = "Charlie Murder (Mod Menu)"; } catch { }
         Launcher.Log("Mod menu (" + VERSION + ") loaded, logo=" + (logo != null));
     }
@@ -345,13 +359,16 @@ partial class ModMenu : DrawableGameComponent
         if (arrow == null) return;
         MouseState ms = Mouse.GetState();
         Vector2 at = new Vector2(ms.X, ms.Y);
+#if TESTBUILD
+        if (Environment.GetEnvironmentVariable("CM_MENU") != null) at = new Vector2(GraphicsDevice.Viewport.Width * 0.62f, GraphicsDevice.Viewport.Height * 0.45f);
+#endif
         bool down = ms.LeftButton == ButtonState.Pressed || ms.RightButton == ButtonState.Pressed;
         cursorPress = Approach(cursorPress, down ? 1 : 0, 25f, 1f / 60f);
-        float k = (H1080() * 1.05f) * (1f - 0.12f * cursorPress);
+        float k = (H1080() * 1.05f * sCursorSize) * (1f - 0.12f * cursorPress);
         float sc = k / 2f;
         sb.Draw(arrow, at + new Vector2(2, 3) * k, null, Color.Black * (0.35f * a), 0, Vector2.Zero, sc, SpriteEffects.None, 0);
         sb.Draw(arrow, at, null, Color.White * a, 0, Vector2.Zero, sc, SpriteEffects.None, 0);
-        if (logo != null)
+        if (logo != null && sCursorBadge)
         {
             float lh = 22 * k;
             float lw = LogoW(lh);
@@ -755,8 +772,6 @@ partial class ModMenu : DrawableGameComponent
 
         AddPage("Weapons", "Spawns the weapon at your feet.", true, () => BuildWeaponsPage());
 
-        AddPage("Enemies", "Spawn enemies and bosses - next to you or where you click.", true, () => BuildEnemiesPage());
-
         AddPage("Gear", "Clothes, hats, gloves and shoes.", true, () =>
         {
             Array cat = (Array)R.G(R.SG("CharlieWin.Game1", "clothes"), "catalog");
@@ -804,6 +819,7 @@ partial class ModMenu : DrawableGameComponent
             return l;
         });
 
+        AddPage("Enemies", "Spawn enemies and bosses - next to you or where you click.", true, () => BuildEnemiesPage());
         AddPage("Teleport", "Jump straight to a level. Can skip story parts!", true, () => BuildTeleportPage());
 
         AddPage("World", "Level controls, difficulty and the game's hidden scripted events.", true, () =>
@@ -845,25 +861,30 @@ partial class ModMenu : DrawableGameComponent
                 MenuItem.Hdr("Menu"),
                 KeyRow("Open/close key", () => menuKey, k => menuKey = k, false),
                 MenuItem.Tog("Pause the game while the menu is open", () => sFreeze, () => { sFreeze = !sFreeze; SaveSettings(); }),
-                MenuItem.Tog("Show active-cheats badge", () => sBadge, () => { sBadge = !sBadge; SaveSettings(); }),
-                MenuItem.Val("Highlight shade", () => ShadeNames[sShade], () => { sShade = (sShade + 1) % Shades.Length; SaveSettings(); }),
                 MenuItem.Sld("Menu size", () => sScale, v => { sScale = v; SaveSettings(); }, 0.75f, 1.35f, 0.05f, v => ((int)Math.Round(v * 100)) + "%"),
-                MenuItem.Tog("Items go straight to inventory", () => sToInv, () => { sToInv = !sToInv; SaveSettings(); }),
+                MenuItem.Val("Highlight shade", () => ShadeNames[sShade], () => { sShade = (sShade + 1) % Shades.Length; SaveSettings(); }),
+                MenuItem.Tog("Show active-cheats badge", () => sBadge, () => { sBadge = !sBadge; SaveSettings(); }),
                 MenuItem.Val("Taskbar icon", () => sGameIcon ? "Original game" : "Mod logo", () => { sGameIcon = !sGameIcon; SaveSettings(); ApplyWindowIcon(); }),
+                MenuItem.Hdr("Cursor"),
+                MenuItem.Tog("Custom cursor", () => sCursor, () => { sCursor = !sCursor; SaveSettings(); }),
+                MenuItem.Tog("Also on the game's own menus (title + pause)", () => sCursorGame, () => { sCursorGame = !sCursorGame; SaveSettings(); }),
+                MenuItem.Tog("Hide it on game menus when the mouse stops", () => sCursorHide, () => { sCursorHide = !sCursorHide; SaveSettings(); }),
+                MenuItem.Tog("Logo badge on the cursor", () => sCursorBadge, () => { sCursorBadge = !sCursorBadge; SaveSettings(); }),
+                MenuItem.Sld("Cursor size", () => sCursorSize, v => { sCursorSize = v; SaveSettings(); }, 0.6f, 1.8f, 0.1f, v => ((int)Math.Round(v * 100)) + "%"),
                 MenuItem.Hdr("Intro"),
                 MenuItem.Tog("Logo intro when the game starts", () => sIntro, () => { sIntro = !sIntro; SaveSettings(); }),
                 MenuItem.Tog("Intro sound", () => sIntroSound, () => { sIntroSound = !sIntroSound; SaveSettings(); }),
                 MenuItem.Act("Play the intro now", () => { Close(); StartIntro(); }),
-                MenuItem.Hdr("Controller"),
+                MenuItem.Hdr("Controls"),
                 MenuItem.Tog("Controller support (L3 + R3 opens the menu)", () => sPad, () => { sPad = !sPad; SaveSettings(); }),
-                MenuItem.Hdr("Keys"),
                 KeyRow("Photo mode key", () => (Keys)sPhotoKey, k => sPhotoKey = (int)k, true),
                 KeyRow("Quick wheel (hold)", () => (Keys)sWheelKey, k => sWheelKey = (int)k, true),
+                MenuItem.Tog("Middle mouse button teleports me", () => sMidTp, () => { sMidTp = !sMidTp; SaveSettings(); }),
+                MenuItem.Hdr("Emotes"),
                 MenuItem.Tog("Emote keys", () => sEmotes, () => { sEmotes = !sEmotes; SaveSettings(); }),
                 KeyRow("Wave key", () => (Keys)sWaveKey, k => sWaveKey = (int)k, true),
                 KeyRow("Shrug key", () => (Keys)sShrugKey, k => sShrugKey = (int)k, true),
                 KeyRow("Hooray key", () => (Keys)sHoorayKey, k => sHoorayKey = (int)k, true),
-                MenuItem.Tog("Middle mouse button teleports me", () => sMidTp, () => { sMidTp = !sMidTp; SaveSettings(); }),
                 MenuItem.Hdr("On screen"),
                 MenuItem.Tog("FPS counter", () => sFps, () => { sFps = !sFps; SaveSettings(); }),
                 MenuItem.Tog("Speedrun timer", () => sTimer, () => { sTimer = !sTimer; SaveSettings(); }),
@@ -871,6 +892,8 @@ partial class ModMenu : DrawableGameComponent
                 MenuItem.Tog("Kill counter", () => sKills, () => { sKills = !sKills; SaveSettings(); }),
                 MenuItem.Act("Reset the kill counter", () => { kills = 0; Msg("Kills reset"); }),
                 MenuItem.Tog("Big active-cheats list (good for videos)", () => sCheatList, () => { sCheatList = !sCheatList; SaveSettings(); }),
+                MenuItem.Hdr("Items"),
+                MenuItem.Tog("Items go straight to inventory", () => sToInv, () => { sToInv = !sToInv; SaveSettings(); }),
                 MenuItem.Hdr("Hidden stuff, favorites & hotkeys"),
                 MenuItem.Tog("Show hidden items (greyed out)", () => sShowHidden, () => { sShowHidden = !sShowHidden; SaveSettings(); RefilterAll(); }),
                 MenuItem.Act("Unhide everything", () => { hidden.Clear(); hiddenPages.Clear(); SaveSettings(); RefilterAll(); Msg("Everything visible again"); }),
@@ -1153,7 +1176,29 @@ partial class ModMenu : DrawableGameComponent
     // ---------- layout ----------
     float U;
     RectF panel, side, content, listR, searchR, scrollR;
-    float rowH, tabY0, tabH;
+    float rowH, tabY0, tabH, groupH;
+    List<float> tabYs = new List<float>();
+    List<KeyValuePair<float, string>> groupHdrs = new List<KeyValuePair<float, string>>();
+
+    // sidebar sections
+    static string GroupOf(string t)
+    {
+        switch (t)
+        {
+            case "Favorites": case "Cheats": case "Player": case "Players": return "YOU";
+            case "Items": case "Weapons": case "Gear": case "Gear editor": case "Food & Drink": case "Relics": return "LOOT";
+            case "Enemies": case "Teleport": case "World": case "Fun": case "Mutators": return "WORLD";
+            default: return "MOD";
+        }
+    }
+    float TabY(int i) { return i >= 0 && i < tabYs.Count ? tabYs[i] : tabY0 + i * tabH; }
+    float TabYf(float f)
+    {
+        if (tabYs.Count == 0) return tabY0 + f * tabH;
+        int a = (int)Math.Floor(f); a = Math.Max(0, Math.Min(tabYs.Count - 1, a));
+        int b = Math.Min(tabYs.Count - 1, a + 1);
+        return MathHelper.Lerp(TabY(a), TabY(b), MathHelper.Clamp(f - a, 0, 1));
+    }
     int visibleRows;
 
     void DoLayout(float W, float H, float slide)
@@ -1163,8 +1208,20 @@ partial class ModMenu : DrawableGameComponent
         panel = new RectF((W - pw) / 2, (H - ph) / 2 + slide, pw, ph);
         side = new RectF(panel.X, panel.Y, 240 * U, ph);
         content = new RectF(side.Right, panel.Y, pw - side.W, ph);
-        tabY0 = panel.Y + 124 * U;
-        tabH = Math.Min(40 * U, (ph - 124 * U - 110 * U) / Math.Max(1, VisiblePages().Count));
+        tabY0 = panel.Y + 120 * U;
+        List<int> vp = VisiblePages();
+        int ng = 0; string lg = null;
+        foreach (int pi in vp) { string g = GroupOf(pages[pi].Title); if (g != lg) { ng++; lg = g; } }
+        groupH = 22 * U;
+        tabH = Math.Min(38 * U, (ph - 120 * U - 104 * U - ng * groupH) / Math.Max(1, vp.Count));
+        tabYs.Clear(); groupHdrs.Clear(); lg = null;
+        float ty = tabY0;
+        foreach (int pi in vp)
+        {
+            string g = GroupOf(pages[pi].Title);
+            if (g != lg) { groupHdrs.Add(new KeyValuePair<float, string>(ty, g)); ty += groupH; lg = g; }
+            tabYs.Add(ty); ty += tabH;
+        }
         rowH = 50 * U;
         float listTop = content.Y + 112 * U, listBottom = content.Bottom - 64 * U;
         listR = new RectF(content.X + 26 * U, listTop, content.W - 52 * U, listBottom - listTop);
@@ -1332,7 +1389,8 @@ partial class ModMenu : DrawableGameComponent
         KeyboardState ks = Keyboard.GetState();
         MouseState ms = Mouse.GetState();
         if (!iconDone) { iconRetry -= dt; if (iconRetry <= 0) { iconRetry = 0.5f; iconTries++; iconDone = ApplyWindowIcon() || iconTries > 20; } }
-        if (!introStarted && sb != null) { introStarted = true; if (sIntro) StartIntro(); }
+        if (!introStarted && sb != null && IntroReadyToStart(dt)) { introStarted = true; if (sIntro) StartIntro(); }
+        if ((!introStarted && sIntro) || introT >= 0) HoldLoader();
         bool inIntro = introT >= 0;
         if (inIntro) UpdateIntro(ks, ms, dt);
         lastDt = dt;
@@ -1525,7 +1583,7 @@ partial class ModMenu : DrawableGameComponent
         List<int> vis = VisiblePages();
         for (int i = 0; i < vis.Count; i++)
         {
-            RectF tr = new RectF(side.X + 14 * U, tabY0 + i * tabH, side.W - 28 * U, tabH - 4 * U);
+            RectF tr = new RectF(side.X + 14 * U, TabY(i), side.W - 28 * U, tabH - 4 * U);
             if (click && tr.Contains(mouse)) { SetPage(vis[i]); return; }
         }
 
@@ -1699,173 +1757,6 @@ partial class ModMenu : DrawableGameComponent
     }
 
 
-    // ---------- launch intro ----------
-    void StartIntro()
-    {
-        introT = 0; introSkip = false;
-        if (!sIntroSound) return;
-        try
-        {
-            if (introSfx == null) introSfx = MakeIntroSound();
-            if (introInst != null) introInst.Dispose();
-            introInst = introSfx.CreateInstance();
-            introInst.Volume = 0.85f;
-            introInst.Play();
-        }
-        catch (Exception e) { Launcher.Log("intro sound: " + e.Message); }
-    }
-
-    void UpdateIntro(KeyboardState ks, MouseState ms, float dt)
-    {
-        introT += dt;
-        bool any = ks.GetPressedKeys().Length > 0 && prevKs.GetPressedKeys().Length == 0;
-        bool clicked = (ms.LeftButton == ButtonState.Pressed && prevMs.LeftButton == ButtonState.Released) || evL || evR;
-        if ((any || clicked) && introT > 0.15f && introT < INTRO_LEN - 0.6f) { introT = INTRO_LEN - 0.6f; introSkip = true; }
-        if (introSkip && introInst != null) introInst.Volume = Math.Max(0, introInst.Volume - dt * 1.6f);
-        if (introT >= INTRO_LEN)
-        {
-            introT = -1;
-            if (introInst != null && introSkip) introInst.Stop();
-        }
-    }
-
-    void DrawIntro(float W, float H)
-    {
-        float t = introT, u = H / 1080f;
-        float fade = t > INTRO_LEN - 0.6f ? MathHelper.Clamp(1 - (t - (INTRO_LEN - 0.6f)) / 0.6f, 0, 1) : 1;
-        fade = fade * fade * (3 - 2 * fade);
-        Rect(0, 0, W, H, Color.Black * fade);
-        float cx = W / 2, cy = H / 2 - 40 * u;
-
-        if (t < INTRO_HIT)
-        {
-            float r = t / INTRO_HIT;
-            float gs = (120 + 380 * r * r) * u;
-            sb.Draw(shadow, RR(cx - gs, cy - gs, gs * 2, gs * 2), Color.White * (0.10f * r * r * fade));
-            return;
-        }
-        float k = t - INTRO_HIT;
-        // white flash on the hit
-        Rect(0, 0, W, H, Color.White * (Math.Max(0, 1 - k / 0.22f) * 0.28f * fade));
-        // expanding glow rings
-        for (int i = 0; i < 2; i++)
-        {
-            float kk = k - i * 0.12f;
-            if (kk <= 0) continue;
-            float rs = (260 + kk * 1100) * u;
-            float ra = Math.Max(0, 1 - kk / 1.1f);
-            sb.Draw(shadow, RR(cx - rs, cy - rs, rs * 2, rs * 2), Color.White * (0.10f * ra * ra * fade));
-        }
-        // logo pop
-        float pop = EaseOut(Math.Min(1, k / 0.38f));
-        float sc = 1.28f - 0.28f * pop + 0.015f * (float)Math.Sin(k * 3.2f) * pop;
-        float lh = 300 * u * sc;
-        float la = Math.Min(1, k / 0.08f) * fade;
-        if (logo != null)
-        {
-            float lw = LogoW(lh);
-            sb.Draw(shadow, RR(cx - lh * 0.9f, cy - lh * 0.9f, lh * 1.8f, lh * 1.8f), Color.White * (0.06f * la));
-            Logo(cx - lw / 2, cy - lh / 2, lh, Color.White * la);
-        }
-        // title
-        float ta = MathHelper.Clamp((k - 0.35f) / 0.45f, 0, 1) * fade;
-        if (ta > 0)
-        {
-            string title = "C H A R L I E    M U R D E R";
-            float px = 40 * u;
-            float ty = cy + 150 * u * (logo != null ? 1 : 0) + 30 * u + (1 - EaseOut(ta)) * 14 * u;
-            Text(title, cx - TextW(title, px) / 2, ty, px, TextHi * ta);
-            float lineW = 380 * u * EaseOut(ta);
-            Rect(cx - lineW / 2, ty + 58 * u, lineW, 1, Color.White * (0.25f * ta));
-            string sub = "M O D   M E N U";
-            float spx = 17 * u;
-            float pw = TextW(sub, spx) + 28 * u;
-            Round(cx - pw / 2, ty + 74 * u, pw, 30 * u, 15 * u, Color.White * (0.92f * ta));
-            Text(sub, cx - pw / 2 + 14 * u, ty + 79 * u, spx, Ink * ta);
-            float ca = MathHelper.Clamp((k - 0.8f) / 0.5f, 0, 1) * fade;
-            string cr = "by qtjw   -   " + CREDIT_SC_SHORT;
-            Text(cr, cx - TextW(cr, 15 * u) / 2, ty + 124 * u, 15 * u, TextMid * ca);
-        }
-        if (t > 0.8f && !introSkip)
-        {
-            float ha = MathHelper.Clamp((t - 0.8f) / 0.5f, 0, 1) * fade * 0.8f;
-            string hint = "Press any key to skip";
-            Text(hint, cx - TextW(hint, 14 * u) / 2, H - 60 * u, 14 * u, TextLo * ha);
-        }
-    }
-
-    // Synthesized intro "sound tag": a rising whoosh into a deep sub hit with a metallic shimmer and reverb.
-    SoundEffect MakeIntroSound()
-    {
-        const int SR = 44100;
-        float len = 3.2f;
-        int n = (int)(SR * len);
-        float[] dry = new float[n], wet = new float[n];
-        Random rnd = new Random(7);
-        float lp = 0, lp2 = 0, subPh = 0, midPh = 0;
-        float[] mf = { 523.3f, 1187f, 1761f, 2637f, 3322f };
-        float[] ma = { 0.30f, 0.22f, 0.18f, 0.12f, 0.08f };
-        float[] mp = new float[mf.Length];
-        for (int i = 0; i < n; i++)
-        {
-            float t = i / (float)SR;
-            float noise = (float)(rnd.NextDouble() * 2 - 1);
-            float v = 0, w = 0;
-            if (t < INTRO_HIT)
-            {
-                float r = t / INTRO_HIT;
-                float a = 0.015f + 0.45f * r * r;          // lowpass opens up = riser
-                lp += (noise - lp) * a;
-                lp2 += (lp - lp2) * a;
-                float g = r * r * r * 0.55f;
-                w += lp2 * g;
-                v += lp2 * g * 0.5f;
-            }
-            else
-            {
-                float k = t - INTRO_HIT;
-                float subF = 38 + 110 * (float)Math.Exp(-k * 16);
-                subPh += MathHelper.TwoPi * subF / SR;
-                v += (float)Math.Sin(subPh) * (float)Math.Exp(-k * 1.9f) * 0.95f;
-                float midF = 95 + 160 * (float)Math.Exp(-k * 25);
-                midPh += MathHelper.TwoPi * midF / SR;
-                v += (float)Math.Tanh(Math.Sin(midPh) * 3) * (float)Math.Exp(-k * 7) * 0.35f;
-                float click = noise * (float)Math.Exp(-k * 70) * 0.7f;
-                v += click; w += click * 0.8f;
-                float metal = 0;
-                for (int j = 0; j < mf.Length; j++) { mp[j] += MathHelper.TwoPi * mf[j] / SR; metal += (float)Math.Sin(mp[j]) * ma[j]; }
-                metal *= (float)Math.Exp(-k * 2.6f) * 0.22f;
-                v += metal; w += metal * 1.4f;
-            }
-            dry[i] = v; wet[i] = w;
-        }
-        // simple reverb: parallel feedback combs on the "wet" send
-        int[] dl = { 1557, 1617, 1491, 1422, 1277, 1356 };
-        float[] rev = new float[n];
-        foreach (int d in dl)
-        {
-            float[] buf = new float[d]; int bi = 0; float damp = 0;
-            for (int i = 0; i < n; i++)
-            {
-                float o = buf[bi];
-                damp += (o - damp) * 0.4f;
-                buf[bi] = wet[i] + damp * 0.8f;
-                bi = (bi + 1) % d;
-                rev[i] += o / dl.Length;
-            }
-        }
-        byte[] pcm = new byte[n * 2];
-        for (int i = 0; i < n; i++)
-        {
-            float t = i / (float)SR;
-            float x = dry[i] + rev[i] * 0.9f;
-            x = (float)Math.Tanh(x * 1.15f) * 0.92f;
-            if (t > len - 0.35f) x *= (len - t) / 0.35f;
-            short sv = (short)(MathHelper.Clamp(x, -1, 1) * 32000);
-            pcm[i * 2] = (byte)(sv & 0xff); pcm[i * 2 + 1] = (byte)((sv >> 8) & 0xff);
-        }
-        return new SoundEffect(pcm, SR, AudioChannels.Mono);
-    }
 
     void BeginNormal() { sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone); }
 
@@ -1878,9 +1769,15 @@ partial class ModMenu : DrawableGameComponent
         if (openT > 0.001f) DrawPanel(W, H, e);
         DrawExtras(W, H);
         DrawToasts(W, H);
-        if ((open && openT > 0.05f && !padActive && !numOpen) || newsOpen) DrawCursor(newsOpen ? EaseOut(newsT) : EaseOut(openT));
+        bool menuCur = (open && openT > 0.05f && !padActive && !numOpen) || newsOpen;
+        if (menuCur) { if (sCursor) DrawCursor(newsOpen ? EaseOut(newsT) : EaseOut(openT)); }
+        else if (gameCurA > 0.01f && introT < 0) DrawCursor(gameCurA);      // on the game's own menus
         if (introT >= 0) DrawIntro(W, H);
+        else if (!introStarted && sIntro) Rect(0, 0, W, H, Color.Black);   // a split second while the intro sound gets built
         sb.End();
+#if TESTBUILD
+        IntroTestShot();
+#endif
     }
 
     void DrawClosedOverlay(float W, float H)
@@ -1950,19 +1847,26 @@ partial class ModMenu : DrawableGameComponent
 
         // tabs
         List<int> vis = VisiblePages();
-        float hy = tabY0 + tabHL * tabH;
-        Round(side.X + 14 * U, hy, side.W - 28 * U, tabH - 4 * U, 12 * U, Accent * (0.12f * a));
-        Round(side.X + 14 * U, hy + 10 * U, 4 * U, tabH - 24 * U, 2 * U, Accent * a);
+        float hy = TabYf(tabHL);
+        foreach (KeyValuePair<float, string> gh in groupHdrs)
+        {
+            Text(gh.Value, side.X + 30 * U, gh.Key + 4 * U, 12 * U, TextMid * (0.8f * a));
+            float gw = TextW(gh.Value, 12 * U);
+            Rect(side.X + 38 * U + gw, gh.Key + 11 * U, side.W - 66 * U - gw, Math.Max(1, U), new Color(255, 255, 255) * (0.07f * a));
+        }
+        Round(side.X + 14 * U, hy, side.W - 28 * U, tabH - 4 * U, 10 * U, Accent * (0.12f * a));
+        Round(side.X + 14 * U, hy + tabH * 0.25f, 4 * U, tabH * 0.5f - 4 * U, 2 * U, Accent * a);
         for (int i = 0; i < vis.Count; i++)
         {
             int pi = vis[i];
-            RectF tr = new RectF(side.X + 14 * U, tabY0 + i * tabH, side.W - 28 * U, tabH - 4 * U);
+            RectF tr = new RectF(side.X + 14 * U, TabY(i), side.W - 28 * U, tabH - 4 * U);
+            float fs = Math.Min(18 * U, tr.H * 0.72f);
             bool hov = tr.Contains(mouse) && open && ctxItem == null;
             if (hov && pi != page) Round(tr.X, tr.Y, tr.W, tr.H, 12 * U, new Color(255, 255, 255) * (0.04f * a));
             Color dc = pi == page ? Accent : (hov ? TextMid : TextLo);
             if (pages[pi].Title == "Favorites") Star(tr.X + 24 * U, tr.Y + tr.H / 2, 7 * U, dc * a);
             else Circle(tr.X + 24 * U, tr.Y + tr.H / 2, 4 * U, dc * a);
-            Text(pages[pi].Title, tr.X + 42 * U, tr.Y + tr.H / 2 - 10 * U, 18 * U, (pi == page || hov ? TextHi : TextMid) * a);
+            Text(pages[pi].Title, tr.X + 42 * U, tr.Y + tr.H / 2 - fs * 0.56f, fs, (pi == page || hov ? TextHi : TextMid) * a);
             if (pages[pi].Title == "Favorites" && favorites.Count > 0)
             {
                 string n = favorites.Count.ToString();
@@ -1975,8 +1879,10 @@ partial class ModMenu : DrawableGameComponent
             RectF lr = ScLinkRect();
             bool hot = lr.Contains(mouse) && open && ctxItem == null;
             Round(lr.X, lr.Y, lr.W, lr.H, 10 * U, new Color(255, 255, 255) * ((hot ? 0.10f : 0.05f) * a));
-            Text("by qtjw", lr.X + 12 * U, lr.Y + 7 * U, 13 * U, TextMid * a);
-            Text(CREDIT_SC_SHORT, lr.X + 12 * U, lr.Y + 25 * U, 13 * U, (hot ? TextHi : TextLo) * a);
+            float ax = pfp != null ? 46 * U : 12 * U;
+            if (pfp != null) Avatar(lr.X + 24 * U, lr.Y + lr.H / 2, 15 * U, a);
+            Text("by qtjw", lr.X + ax, lr.Y + 7 * U, 13 * U, TextMid * a);
+            Text(CREDIT_SC_SHORT, lr.X + ax, lr.Y + 25 * U, 13 * U, (hot ? TextHi : TextLo) * a);
             Text(VERSION + "   " + (updTag != null ? "update " + updTag + " is out!" : KeyName(MenuKey) + " to close"), side.X + 26 * U, side.Bottom - 30 * U, 12 * U, (updTag != null ? TextHi : TextLo) * a);
         }
 
