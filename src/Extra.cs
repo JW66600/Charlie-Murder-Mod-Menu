@@ -15,17 +15,18 @@ using Microsoft.Xna.Framework.Input;
 
 partial class ModMenu
 {
-    const string VERSION = "v7";
-    const int VERSION_NUM = 7;
+    const string VERSION = "v8";
+    const int VERSION_NUM = 8;
     const string REPO_URL = "https://github.com/JW66600/Charlie-Murder-Mod-Menu";
     const string REPO_API = "https://api.github.com/repos/JW66600/Charlie-Murder-Mod-Menu/releases/latest";
 
     static readonly string[] NEWS = {
-        "Brand new launch intro - turn your sound up",
-        "   (Settings > Intro > Play the intro now to see it again)",
-        "Custom cursor on the game's own menus too (Settings > Cursor)",
-        "The menu is sorted into sections: You, Loot, World, Mod",
-        "(v6) One-click updates - Settings > Updates > Install"
+        "The intro demon now lets out a high-pitched demon shriek",
+        "   (the music fades out right before it)",
+        "Way more gun sounds: draw, safety, rack, shell bouncing",
+        "The gunshot echoes and rumbles away instead of cutting off",
+        "   (Settings > Intro > Play the intro now to hear it)",
+        "(v7) Custom cursor on the game's menus (Settings > Cursor)"
     };
 
     // ---------- extra settings ----------

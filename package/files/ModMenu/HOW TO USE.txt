@@ -1,4 +1,4 @@
-CHARLIE MURDER MOD MENU  (v7)
+CHARLIE MURDER MOD MENU  (v8)
 =============================
 
 START
@@ -64,7 +64,11 @@ IF SOMETHING BREAKS
   A crash report is saved: Settings > Help > "Open the crash reports folder".
   Send that file if you report a bug.
 
-WHAT'S NEW IN V7
+WHAT'S NEW IN V8
+  - The intro demon screams a high-pitched demon shriek, and the music fades out before it
+  - Way more gun sounds in the intro, and the gunshot echoes away instead of cutting off
+
+V7
   - Brand new launch intro (the demon pulls a gun, screams and shoots the screen)
   - Custom cursor on the game's own menus + Settings > Cursor
   - The menu is sorted into sections (You, Loot, World, Mod)

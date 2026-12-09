@@ -358,6 +358,19 @@ partial class ModMenu
                 Buffer.BlockCopy(songPcm, songLoopStart * 4, loop, 0, loop.Length);
                 songSfx = new SoundEffect(loop, songRate, AudioChannels.Stereo);
                 whooshSfx = new SoundEffect(MakeWhooshPcm(), 44100, AudioChannels.Stereo);
+#if TESTBUILD
+                string dumpTo = Environment.GetEnvironmentVariable("CM_DUMPSFX");
+                if (!string.IsNullOrEmpty(dumpTo))
+                {
+                    byte[] d = MakeWhooshPcm();
+                    using (var bw = new BinaryWriter(File.Create(dumpTo)))
+                    {
+                        bw.Write(System.Text.Encoding.ASCII.GetBytes("RIFF")); bw.Write(36 + d.Length); bw.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
+                        bw.Write(16); bw.Write((short)1); bw.Write((short)2); bw.Write(44100); bw.Write(44100 * 4); bw.Write((short)4); bw.Write((short)16);
+                        bw.Write(System.Text.Encoding.ASCII.GetBytes("data")); bw.Write(d.Length); bw.Write(d);
+                    }
+                }
+#endif
             }
             if (sIntroSound)
             {
@@ -409,8 +422,8 @@ partial class ModMenu
         if (introT > exitAt)
         {
             float v = MathHelper.Clamp(1 - (introT - exitAt) / I_OUT, 0, 1);
-            float sv = 1 - Smooth((introT - exitAt - G_BANG) / 0.45f);       // the song dies out right after the bang
-            if (songInst != null) songInst.Volume = Math.Min(songInst.Volume, SONG_VOL * sv);
+            float sv = 1 - Smooth((introT - exitAt - (G_SCREAM - 0.80f)) / 0.63f);   // the song fades out while he racks it, gone by the time he breathes in to scream
+            if (songInst != null) { songInst.Volume = Math.Min(songInst.Volume, SONG_VOL * sv); if (sv <= 0) songInst.Pause(); }
             if (!songMode && introInst != null) introInst.Volume = 0.9f * v;
         }
         if (introT >= exitAt + I_OUT)
@@ -1508,7 +1521,7 @@ partial class ModMenu
     {
         // the gun exit: draw swish -> slide rack -> BANG (+ tail) -> glass cracks -> glass shatters
         const int SR = 44100;
-        const float LEN = 3.5f;
+        const float LEN = 6.0f;
         int n = (int)(SR * LEN);
         float[] L = new float[n], R = new float[n];
         Random rnd = new Random(9);
@@ -1536,11 +1549,67 @@ partial class ModMenu
                 L[i0 + i] += v; R[i0 + i] += v;
             }
         };
-        burst(G_POP - 0.04f, 0.16f, 0.08f, 0.35f, -0.3f, 20);           // pulled out (cloth swish)
+        // ringing metal: a few inharmonic partials that die off (gun parts, shell casing)
+        Action<float, float, float, float, float> ping = (t0, f, vol, decay, pan) =>
+        {
+            int i0 = (int)(t0 * SR); float[] pr = { 1f, 2.76f, 5.40f, 8.93f }, pa = { 1f, 0.55f, 0.35f, 0.2f };
+            for (int i = 0; i < SR / 2 && i0 + i < n; i++)
+            {
+                if (i0 + i < 0) continue;
+                float tt = i / (float)SR, v = 0;
+                for (int k = 0; k < 4; k++) v += (float)Math.Sin(MathHelper.TwoPi * f * pr[k] * tt) * pa[k] * (float)Math.Exp(-tt * decay * (1 + k * 0.6f));
+                v *= vol * Math.Min(1, tt * 4000);
+                L[i0 + i] += v * (1 - pan); R[i0 + i] += v * (1 + pan);
+            }
+        };
+        // metal sliding on metal: noise through a sweeping band-pass
+        Action<float, float, float, float, float> scrape = (t0, dur, f1, f2, vol) =>
+        {
+            int i0 = (int)(t0 * SR), cnt = (int)(dur * SR); float lo = 0, bd = 0;
+            for (int i = 0; i < cnt && i0 + i < n; i++)
+            {
+                float x = i / (float)cnt, fc = f1 + (f2 - f1) * x;
+                float ff = 2 * (float)Math.Sin(Math.PI * fc / SR);
+                lo += ff * bd; float hi = nz() - lo - 0.15f * bd; bd += ff * hi;
+                float grit = 0.6f + 0.4f * (float)Math.Sin(i * 0.05f) * (float)Math.Sin(i * 0.013f);
+                float v = bd * vol * grit * (float)Math.Sin(Math.PI * x);
+                L[i0 + i] += v; R[i0 + i] += v * 0.9f;
+            }
+        };
+        // a heavy low knock (parts slamming together)
+        Action<float, float, float> thunk = (t0, f, vol) =>
+        {
+            int i0 = (int)(t0 * SR); float ph = 0;
+            for (int i = 0; i < SR / 8 && i0 + i < n; i++)
+            {
+                float tt = i / (float)SR;
+                ph += MathHelper.TwoPi * f * (1 + 1.5f * (float)Math.Exp(-tt * 60)) / SR;
+                float v = (float)Math.Sin(ph) * (float)Math.Exp(-tt * 38) * vol;
+                L[i0 + i] += v; R[i0 + i] += v;
+            }
+        };
+
+        // ---- the draw ----
+        burst(G_POP - 0.08f, 0.10f, 0.05f, 0.20f, -0.4f, 25);          // hand slaps the holster
+        scrape(G_POP - 0.04f, 0.11f, 1800, 4200, 0.55f);                // gun scraping out of the holster
+        burst(G_POP - 0.04f, 0.16f, 0.08f, 0.35f, -0.3f, 20);           // cloth swish
         click(G_POP + 0.02f, 2400, 0.30f);
         burst(G_POP + 0.04f, 0.22f, 0.12f, 0.25f, 0.2f, 14);            // swing
-        click(G_FACE, 1500, 0.25f);                                         // snaps onto the player
-        click(G_COCK + 0.19f, 1900, 0.55f); click(G_COCK + 0.285f, 2700, 0.55f); // racks the slide: click-clack
+        burst(G_SWING, 0.20f, 0.10f, 0.22f, 0.3f, 12);                  // whips it round
+        ping(G_SWING + 0.06f, 1650, 0.05f, 22, 0.2f);                   // parts rattle
+        // ---- snaps onto the player: safety off + hammer back ----
+        click(G_FACE, 1500, 0.30f); thunk(G_FACE, 140, 0.35f);
+        click(G_FACE + 0.09f, 3100, 0.35f); click(G_FACE + 0.12f, 2200, 0.40f);
+        // ---- the rack ----
+        click(G_COCK + 0.15f, 3300, 0.25f);                                     // fingers grab the slide
+        scrape(G_COCK + 0.17f, 0.05f, 2600, 1400, 0.90f);                       // slide yanked back
+        click(G_COCK + 0.19f, 1900, 0.60f); thunk(G_COCK + 0.19f, 170, 0.35f);  // hits the stop
+        ping(G_COCK + 0.19f, 2900, 0.10f, 18, 0);                               // spring rings
+        scrape(G_COCK + 0.255f, 0.025f, 1600, 3200, 0.80f);                     // slams forward
+        click(G_COCK + 0.285f, 2700, 0.70f); thunk(G_COCK + 0.285f, 120, 0.55f); // CLACK
+        ping(G_COCK + 0.285f, 2150, 0.14f, 12, 0);
+        // ---- trigger ----
+        click(G_BANG - 0.035f, 3800, 0.30f);
         // BANG
         {
             int i0 = (int)(G_BANG * SR); float lp = 0, ph = 0;
@@ -1548,59 +1617,111 @@ partial class ModMenu
             {
                 float tt = i / (float)SR, x = nz();
                 lp += (x - lp) * (0.6f * (float)Math.Exp(-tt * 18) + 0.03f);
-                float crack = x * (float)Math.Exp(-tt * 140) * 1.2f;               // the snap
-                float body = lp * (float)Math.Exp(-tt * 7) * 1.1f;                 // the blast + tail
+                float crack = x * (float)Math.Exp(-tt * 140) * 1.4f;               // the snap
+                float body = lp * (float)Math.Exp(-tt * 7) * 1.2f;                 // the blast + tail
                 ph += MathHelper.TwoPi * (45 + 90 * (float)Math.Exp(-tt * 25)) / SR;
-                float boom = (float)Math.Sin(ph) * (float)Math.Exp(-tt * 5) * 0.9f;  // the low thump
+                float boom = (float)Math.Sin(ph) * (float)Math.Exp(-tt * 5) * 1.0f;  // the low thump
                 float v = crack + body + boom;
                 L[i0 + i] += v; R[i0 + i] += v * 0.95f;
+                // echoes off the walls
+                for (int e = 1; e <= 6; e++)
+                {
+                    int j = i0 + i + (int)(e * 0.14f * SR);
+                    if (j < n) { float ev = (body + boom * 0.6f) * 0.34f * (float)Math.Pow(0.68f, e - 1); L[j] += ev * (e % 2 == 0 ? 1.2f : 0.8f); R[j] += ev * (e % 2 == 0 ? 0.8f : 1.2f); }
+                }
             }
         }
-        // the scream: a demon roar - a deep distorted growl underneath, a choir of detuned throats on top,
-        // a high shriek riding over it, and a pitch dive at the end
+        ping(G_BANG, 1300, 0.12f, 10, 0);                               // the gun rings
+        // the long rumble the shot leaves behind, slowly dying away
         {
-            float sd = 0.64f; int i0 = (int)(G_SCREAM * SR), cnt = (int)(sd * SR);
-            float[] ph = new float[8];
-            float[] dt = { 1f, 1.011f, 0.989f, 1.023f };
-            float[] fc = { 520, 900, 2300, 3400 }, fg = { 1f, 0.8f, 0.45f, 0.25f };
+            int i0 = (int)((G_BANG + 0.02f) * SR); float lp = 0, lp2 = 0;
+            for (int i = 0; i < SR * 3.4f && i0 + i < n; i++)
+            {
+                float tt = i / (float)SR;
+                lp += (nz() - lp) * (0.02f + 0.05f * (float)Math.Exp(-tt * 1.5f));
+                lp2 += (lp - lp2) * 0.05f;
+                float v = lp2 * 2.4f * Smooth(tt / 0.08f) * (float)Math.Exp(-tt * 1.25f);
+                L[i0 + i] += v * (1 + 0.3f * (float)Math.Sin(tt * 1.7f)); R[i0 + i] += v * (1 - 0.3f * (float)Math.Sin(tt * 1.7f));
+            }
+        }
+        click(G_BANG + 0.05f, 2000, 0.45f); thunk(G_BANG + 0.05f, 130, 0.3f);   // slide cycles
+        click(G_BANG + 0.08f, 2600, 0.40f);
+        // the empty shell flying out and bouncing on the floor
+        ping(G_BANG + 0.42f, 4600, 0.14f, 14, 0.5f);
+        ping(G_BANG + 0.58f, 4700, 0.09f, 16, 0.55f);
+        ping(G_BANG + 0.68f, 4650, 0.06f, 20, 0.6f);
+        ping(G_BANG + 0.74f, 4700, 0.035f, 26, 0.6f);
+        ping(G_BANG + 0.78f, 4680, 0.02f, 30, 0.6f);
+        // ears ringing after the shot
+        {
+            int i0 = (int)((G_BANG + 0.05f) * SR);
+            for (int i = 0; i < SR * 2.6f && i0 + i < n; i++)
+            {
+                float tt = i / (float)SR;
+                float v = (float)Math.Sin(MathHelper.TwoPi * 3950 * tt) * 0.032f * Smooth(tt / 0.2f) * (float)Math.Exp(-tt * 1.5f);
+                L[i0 + i] += v; R[i0 + i] += v;
+            }
+        }
+        // the scream: a high-pitched demon shriek - a stack of detuned screeching throats, harsh FM on top,
+        // a fluttering rasp, a second voice a fifth above, and a rough growl buried underneath
+        {
+            float sd = 0.66f; int i0 = (int)(G_SCREAM * SR), cnt = (int)(sd * SR);
+            float[] ph = new float[10];
+            float[] dt = { 1f, 1.013f, 0.987f, 1.027f, 0.974f };
+            float[] fc = { 1100, 2600, 3700, 5200 }, fg = { 0.9f, 1f, 0.7f, 0.4f };
             float[] lo = new float[4], bd = new float[4];
-            float glo = 0, gbd = 0;
-            burst(G_SCREAM - 0.17f, 0.17f, 0.18f, 0.14f, 0, 3);      // a sharp breath in
+            float glo = 0, gbd = 0, hp = 0, jitV = 0, held = 0; int crushN = 0;
+            burst(G_SCREAM - 0.17f, 0.17f, 0.55f, 0.20f, 0, 2);     // a sharp hiss of breath in
             for (int i = 0; i < cnt && i0 + i < n; i++)
             {
                 float tt = i / (float)SR;
-                float env = Math.Min(1, tt / 0.03f) * (1 - Smooth((tt - sd + 0.16f) / 0.16f));
-                float f0 = 150 + 55 * Smooth(tt / 0.10f) - 95 * EaseIn((tt - 0.34f) / 0.30f);      // rises, holds, dives
-                f0 *= 1 + 0.06f * (float)Math.Sin(tt * MathHelper.TwoPi * 6.5f) + 0.03f * nz();
-                // detuned throats (saws)
+                float env = Math.Min(1, tt / 0.02f) * (1 - Smooth((tt - sd + 0.12f) / 0.12f));
+                // shoots up, wavers, then shrieks even higher at the end
+                if (i % 220 == 0) jitV = nz();
+                float f0 = 620 + 420 * EaseOut(tt / 0.09f) + 260 * EaseIn((tt - 0.40f) / 0.20f);
+                f0 *= 1 + 0.045f * (float)Math.Sin(tt * MathHelper.TwoPi * 9) + 0.035f * jitV;
+                // the throats: detuned saws
                 float ch = 0;
-                for (int v = 0; v < 4; v++) { ph[v] += f0 * dt[v] / SR; ch += 2 * (ph[v] % 1) - 1; }
-                float rough = 1 + 0.8f * (float)Math.Sin(tt * MathHelper.TwoPi * 31) * (float)Math.Sin(tt * MathHelper.TwoPi * 47);
-                float x = ch * 0.35f * rough + nz() * 0.6f;
+                for (int v = 0; v < 5; v++) { ph[v] += f0 * dt[v] / SR; ch += 2 * (ph[v] % 1) - 1; }
+                // a raspy flutter, like the throat tearing
+                float rasp = 1 + 0.9f * (float)Math.Sin(tt * MathHelper.TwoPi * 57) * (float)Math.Sin(tt * MathHelper.TwoPi * 83 + 1);
+                float x = ch * 0.28f * rasp + nz() * 0.45f * rasp;
                 float v1 = 0;
                 for (int k = 0; k < 4; k++)
                 {
-                    float ff = 2 * (float)Math.Sin(Math.PI * Math.Min(fc[k] * (0.9f + 0.2f * Smooth(tt / 0.1f)), 6000) / SR);
-                    lo[k] += ff * bd[k]; float hi = x - lo[k] - 0.22f * bd[k]; bd[k] += ff * hi;
+                    float ff = 2 * (float)Math.Sin(Math.PI * Math.Min(fc[k] * (0.85f + 0.25f * Smooth(tt / 0.08f)), 8000) / SR);
+                    lo[k] += ff * bd[k]; float hi = x - lo[k] - 0.18f * bd[k]; bd[k] += ff * hi;
                     v1 += bd[k] * fg[k];
                 }
-                // the growl: an octave + a fifth below, square-ish and crushed
-                ph[4] += f0 * 0.5f / SR; ph[5] += f0 * 0.333f / SR;
-                float sub = Math.Sign((float)Math.Sin(ph[4] * MathHelper.TwoPi)) * 0.6f + (float)Math.Sin(ph[5] * MathHelper.TwoPi) * 0.8f;
-                float gx = sub * rough + nz() * 0.3f;
-                float gf = 2 * (float)Math.Sin(Math.PI * 380 / SR);
+                // the screech: harsh FM a fifth up, slightly out of tune so it beats against the rest
+                ph[5] += f0 * 1.51f / SR;
+                float mod = (float)Math.Sin(ph[5] * MathHelper.TwoPi * 1.41f) * (3.5f + 2f * rasp);
+                float screech = (float)Math.Sin(ph[5] * MathHelper.TwoPi + mod) * 0.30f * Smooth((tt - 0.03f) / 0.06f);
+                // a whistle-thin top shriek
+                ph[6] += f0 * 3.0f / SR;
+                float top = (float)Math.Sin(ph[6] * MathHelper.TwoPi + 1.5f * (float)Math.Sin(ph[6] * MathHelper.TwoPi * 0.5f)) * 0.12f;
+                // the demon underneath: a growl two octaves down, crushed
+                ph[7] += f0 * 0.25f / SR;
+                float gx = Math.Sign((float)Math.Sin(ph[7] * MathHelper.TwoPi)) * rasp + nz() * 0.4f;
+                float gf = 2 * (float)Math.Sin(Math.PI * 500 / SR);
                 glo += gf * gbd; float ghi = gx - glo - 0.5f * gbd; gbd += gf * ghi;
-                float growl = (float)Math.Tanh(glo * 3f) * 0.55f;
-                // the shriek: thin and high, comes in a beat late
-                ph[6] += f0 * 4.02f / SR;
-                float shriek = (float)Math.Sin(ph[6] * MathHelper.TwoPi + 2.5f * (float)Math.Sin(ph[6] * MathHelper.TwoPi * 0.5f)) * 0.16f * Smooth((tt - 0.06f) / 0.1f);
-                float val = (float)Math.Tanh((v1 * 1.3f + growl + shriek) * 2.2f) * 0.62f * env;
-                L[i0 + i] += val; R[i0 + i] += val * 0.9f;
-                // a little delayed copy for a roomy, possessed sound
-                int j = i0 + i + (int)(0.045f * SR);
-                if (j < n) { L[j] += val * 0.22f; R[j] += val * 0.30f; }
+                float growl = (float)Math.Tanh(glo * 3f) * 0.30f;
+                float raw = (float)Math.Tanh((v1 * 1.4f + screech + top + growl) * 3.0f);
+                // grit: a touch of sample-rate crush, then cut the mud so it stays piercing
+                if (crushN-- <= 0) { held = raw; crushN = 2; }
+                float s = raw * 0.7f + held * 0.3f;
+                hp += (s - hp) * 0.06f; s -= hp * 0.7f;
+                float val = s * 0.62f * env;
+                L[i0 + i] += val; R[i0 + i] += val * 0.92f;
+                // two quick echoes so it sounds like it fills the room
+                int j = i0 + i + (int)(0.038f * SR);
+                if (j < n) { L[j] += val * 0.25f; R[j] += val * 0.38f; }
+                j = i0 + i + (int)(0.091f * SR);
+                if (j < n) { L[j] += val * 0.20f; R[j] += val * 0.12f; }
             }
         }
+        // nothing ever stops dead: ease the very end down to silence
+        for (int i = 0; i < n; i++) { float fo = 1 - Smooth((i / (float)SR - (LEN - 0.8f)) / 0.8f); L[i] *= fo; R[i] *= fo; }
         byte[] pcm = new byte[n * 4];
         for (int i = 0; i < n; i++)
         {
