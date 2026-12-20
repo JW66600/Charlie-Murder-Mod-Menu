@@ -9,7 +9,9 @@
 
 **Cheats** – God mode, infinite magic, no magic cooldown, team-up always ready, one-hit kills, freeze enemies, unbreakable weapons + infinite ammo, infinite money, endless skill points, run speed slider, player size slider, slow motion, hide HUD, motion blur / bloom / glow / leaves toggles
 
-**New in v8** – The intro got a sound upgrade: the demon now lets out a high-pitched demon shriek (the music fades out right before it), the gun has way more sounds (pulling it from the holster, the safety, racking the slide, the trigger, the empty shell bouncing on the floor), and the gunshot echoes and rumbles away instead of cutting off
+**New in v9** – Pictures next to everything you can spawn: weapons, gear, food & drinks, relics and enemies, using the game's own art (turn them off in Settings > Menu). Fixed a crash when playing with a controller (it crashed when the menu was opened while the game showed a button prompt, like getting revived). And it works properly online: the host can use everything and it syncs to the whole lobby, while other players see "host only" on world stuff (enemies, teleport, world rules) instead of it silently doing nothing
+
+**v8** – The intro got a sound upgrade: the demon now lets out a high-pitched demon shriek (the music fades out right before it), the gun has way more sounds (pulling it from the holster, the safety, racking the slide, the trigger, the empty shell bouncing on the floor), and the gunshot echoes and rumbles away instead of cutting off
 
 **v7** – A brand new launch intro set to my song "fraud": the logo's little demon pulls a gun, racks it, screams and shoots the screen, and the shot cuts straight into the game (press any key once it shows up, or turn the intro off in Settings > Intro). The custom cursor now also shows on the game's own title and pause menus, with its own Settings > Cursor section (on/off, size, logo badge, hide when idle), and the sidebar is sorted into sections (You, Loot, World, Mod)
 

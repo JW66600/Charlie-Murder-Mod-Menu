@@ -4,6 +4,8 @@
 // Black / white / grey only. Sound is synthesized to match the same timeline.
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Reflection;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Graphics;
@@ -1751,6 +1753,40 @@ partial class ModMenu
     }
 
 #if TESTBUILD
+    // test only: pretend player 1 is on a controller (xbox, then ps4 pictures) and have the game draw every
+    // button prompt through flibitPort.DrawButtonAttrib - the function in the controller crash report
+    void PadPromptTest(string when)
+    {
+        Type fp = R.T("flibitPort"), ia = fp.GetNestedType("InputAction");
+        bool[] kb = (bool[])R.SG("flibitPort", "isKeyboard");
+        bool[] oldKb = (bool[])kb.Clone();
+        Array types = (Array)R.SG("flibitPort", "gamepadTypes");
+        object oldType = types.GetValue(0);
+        FieldInfo spr = R.FI(R.T("CharlieWin.SpriteTools"), "sprite"); object oldSpr = spr.GetValue(null);
+        MethodInfo draw = fp.GetMethod("DrawButtonAttrib", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        try
+        {
+            for (int i = 0; i < kb.Length; i++) kb[i] = false;
+            R.SS("flibitPort", "RenderingPlayer", 0);
+            spr.SetValue(null, sb);
+            foreach (int padType in new[] { 0, 1 })
+            {
+                types.SetValue(Enum.ToObject(types.GetType().GetElementType(), padType), 0);
+                int ok = 0; List<string> bad = new List<string>();
+                sb.Begin();
+                foreach (object act in Enum.GetValues(ia))
+                {
+                    try { draw.Invoke(null, new object[] { act, new Vector2(10, 10), Color.White, 0f, Vector2.Zero, 0.1f, SpriteEffects.None, 0f }); ok++; }
+                    catch (TargetInvocationException e) { bad.Add(act + " (" + e.InnerException.GetType().Name + ")"); }
+                }
+                sb.End();
+                Launcher.Log("PADTEST " + when + ", " + (padType == 1 ? "ps4" : "xbox") + " pictures: " + ok + " prompts drew fine" + (bad.Count > 0 ? ", CRASHED on: " + string.Join(", ", bad.ToArray()) : ""));
+            }
+        }
+        catch (Exception e) { Launcher.Log("PADTEST error: " + e); }
+        finally { Array.Copy(oldKb, kb, kb.Length); types.SetValue(oldType, 0); spr.SetValue(null, oldSpr); }
+    }
+
     // test only: save frames of the intro at set times so they can be looked at
     static float[] shotTimes;
     static float[] ShotTimes { get {
@@ -1789,11 +1825,23 @@ partial class ModMenu
             if (menuF < 400) { lastMouseMove = time; }       // pretend the mouse moved (title screen cursor)
             string nm = null;
             if (menuF == 300) nm = "title_cursor_gs" + GameMenuShowing();
+            if (Environment.GetEnvironmentVariable("CM_PADTEST") != null)
+            {
+                if (menuF == 410) PadPromptTest("before the menu opens");
+                if (menuF == 420) Open();
+                if (menuF == 430) PadPromptTest("menu open");
+                if (menuF == 440) Close();
+                if (menuF == 450) { PadPromptTest("menu closed again"); Launcher.Log("PADTEST done"); }
+                return;
+            }
             if (menuF == 420) { Open(); }
             if (menuF == 480) nm = "menu_cheats";
-            if (menuF == 490) { for (int i = 0; i < pages.Count; i++) if (pages[i].Title == "Settings") SetPage(i); }
+            string[] tp = (Environment.GetEnvironmentVariable("CM_PAGES") ?? "Settings,").Split(',');
+            if (menuF == 490) { for (int i = 0; i < pages.Count; i++) if (pages[i].Title == tp[0]) SetPage(i); }
+            if (menuF == 550 && tp.Length > 1 && tp[1].Length > 0) { for (int i = 0; i < pages.Count; i++) if (pages[i].Title == tp[1]) SetPage(i); }
             if (menuF == 540) nm = "menu_settings";
             if (menuF == 550) { Page sp = pages[page]; sp.ScrollTarget = rowH * 6; ClampScroll(sp); }
+            if (menuF == 570 && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CM_NETROLE"))) { foreach (MenuItem it in pages[page].Items) if (it.HostOnly && !it.IsSlider && it.IsOn == null) { Activate(it); break; } }
             if (menuF == 600) nm = "menu_settings2";
             if (nm != null) SaveShot(Path.Combine(dir, nm + ".png"));
             return;

@@ -15,22 +15,22 @@ using Microsoft.Xna.Framework.Input;
 
 partial class ModMenu
 {
-    const string VERSION = "v8";
-    const int VERSION_NUM = 8;
+    const string VERSION = "v9";
+    const int VERSION_NUM = 9;
     const string REPO_URL = "https://github.com/JW66600/Charlie-Murder-Mod-Menu";
     const string REPO_API = "https://api.github.com/repos/JW66600/Charlie-Murder-Mod-Menu/releases/latest";
 
     static readonly string[] NEWS = {
-        "The intro demon now lets out a high-pitched demon shriek",
-        "   (the music fades out right before it)",
-        "Way more gun sounds: draw, safety, rack, shell bouncing",
-        "The gunshot echoes and rumbles away instead of cutting off",
-        "   (Settings > Intro > Play the intro now to hear it)",
-        "(v7) Custom cursor on the game's menus (Settings > Cursor)"
+        "Pictures next to weapons, gear, food, drinks, relics and enemies",
+        "Fixed the crash when a controller is plugged in",
+        "   (it crashed when the menu opened during a button prompt)",
+        "Works properly online: the host can do everything and it syncs,",
+        "   other players get 'host only' tags on world stuff",
+        "(v8) Demon shriek + new gun sounds in the intro"
     };
 
     // ---------- extra settings ----------
-    bool sModSave = false, sUpdates = true, sFps = false, sTimer = false, sKills = false, sCheatList = false, sEmotes = true, sPad = true, sMidTp = false;
+    bool sModSave = false, sUpdates = true, sFps = false, sTimer = false, sKills = false, sCheatList = false, sEmotes = true, sPad = true, sMidTp = false, sItemPics = true;
     int sWaveKey = (int)Keys.G, sHoorayKey = (int)Keys.H, sShrugKey = (int)Keys.N, sWheelKey = (int)Keys.C, lastVer = 0, hordeBest = 0;
     HashSet<int> learnedBoss = new HashSet<int>(), learnedNotBoss = new HashSet<int>();
     static readonly Keys[] FreeKeys = { Keys.G, Keys.H, Keys.N, Keys.T, Keys.Y, Keys.B, Keys.V, Keys.C, Keys.M, Keys.P, Keys.D5, Keys.D6, Keys.D7, Keys.D8, Keys.D9, Keys.D0 };
@@ -167,6 +167,196 @@ partial class ModMenu
         return l;
     }
 
+    // ---------- item pictures (Weapons + Gear rows) ----------
+    // weapons: cut straight out of the game's weapon sheet. gear: drawn by the game's own inventory-icon code
+    // (it draws with SpriteTools.sprite, so that's pointed at our batch for the call)
+    Dictionary<int, Rectangle> weapRect = new Dictionary<int, Rectangle>();
+    object weapSheet; bool picsBroken;
+    void DrawWeaponIcon(int catIdx, float cx, float cy, float box, float a)
+    {
+        if (picsBroken) return;
+        try
+        {
+            if (weapSheet == null) weapSheet = R.C(R.SG("CharlieWin.Game1", "drawMgr"), "GetWeaponsTexture");
+            Texture2D t = (Texture2D)R.C(weapSheet, "GetTexture");
+            if (t == null || t.IsDisposed) return;
+            Rectangle r;
+            if (!weapRect.TryGetValue(catIdx, out r))
+            {
+                object w = ((System.Collections.IList)R.G(R.SG("CharlieWin.Game1", "weapons"), "catalog"))[catIdx];
+                r = (Rectangle)R.C(weapSheet, "GetSpriteRect", R.I(w, "idx"));
+                weapRect[catIdx] = r;
+            }
+            if (r.Width <= 0 || r.Height <= 0) return;
+            // tall sprites lie down so long weapons fill the box
+            bool tall = r.Height > r.Width * 1.25f;
+            float bw = box * 1.5f, bh = box;
+            float k = tall ? Math.Min(bw / r.Height, bh / r.Width) : Math.Min(bw / r.Width, bh / r.Height);
+            sb.Draw(t, new Vector2(cx, cy), r, new Color(255, 255, 255, (int)(255 * MathHelper.Clamp(a, 0, 1))), tall ? -MathHelper.PiOver2 : 0, new Vector2(r.Width / 2f, r.Height / 2f), k, SpriteEffects.None, 0);
+        }
+        catch (Exception e) { picsBroken = true; Launcher.Log("weapon pics: " + e.Message); }
+    }
+
+    Dictionary<object, object> invLoots = new Dictionary<object, object>();
+    void DrawClothesIcon(object clothes, float cx, float cy, float box, float a) { DrawLootIcon(clothes, () => new object[] { clothes, 0 }, cx, cy, box, a); }
+    // anything the game's inventory can hold (gear, food, drinks, relics): built as an inventory slot and drawn by the game
+    void DrawLootIcon(object key, Func<object[]> ctorArgs, float cx, float cy, float box, float a)
+    {
+        if (picsBroken || a < 0.5f) return;
+        FieldInfo spr = null; object old = null;
+        try
+        {
+            object il;
+            if (!invLoots.TryGetValue(key, out il))
+            {
+                try { il = Activator.CreateInstance(R.T("CharlieWin.player.inv.InvLoot"), ctorArgs()); }
+                catch (Exception e) { Launcher.Log("loot pic " + key + ": " + e.Message); il = null; }
+                invLoots[key] = il;
+            }
+            if (il == null) return;
+            spr = R.FI(R.T("CharlieWin.SpriteTools"), "sprite");
+            old = spr.GetValue(null);
+            spr.SetValue(null, sb);
+            // the game's inventory slot is 60 units across at scale 1
+            R.C(il, "Draw", new Vector2(cx, cy - box * 0.08f), box / 60f * 1.15f);
+        }
+        catch (Exception e) { picsBroken = true; Launcher.Log("gear pics: " + e.Message); }
+        finally { if (spr != null) spr.SetValue(null, old); }
+    }
+
+    // enemies: their standing pose, put together from the game's own character rig + texture sheet
+    class EnemyPic { public Texture2D Tex; public List<Rectangle> Src = new List<Rectangle>(); public List<Vector2> Org = new List<Vector2>(), Pos = new List<Vector2>(), Scl = new List<Vector2>(); public List<float> Rot = new List<float>(); public List<SpriteEffects> Fx = new List<SpriteEffects>(); public RectangleF Bounds; }
+    struct RectangleF { public float X0, Y0, X1, Y1; }
+    Dictionary<string, EnemyPic> enemyPics = new Dictionary<string, EnemyPic>();
+    EnemyPic BuildEnemyPic(string name)
+    {
+        object mDef = R.C(R.SG("CharlieWin.Game1", "monsterMgr"), "GetMonsterDef", name);
+        if (mDef == null) return null;
+        System.Collections.IDictionary cdl = (System.Collections.IDictionary)R.G(R.SG("CharlieWin.Game1", "charDefList"), "list");
+        string cdName = (string)R.G(mDef, "charDef");
+        if (cdName == null || !cdl.Contains(cdName)) return null;
+        object cDef = ((Array)R.SG("CharlieWin.Game1", "charDef")).GetValue((int)cdl[cdName]);
+        if (cDef == null) return null;
+        if (!R.B(cDef, "loaded"))
+        {
+            // the game reads a rig's file the first time that enemy spawns; do the same, one per frame so the menu never stutters
+            if (lastRigLoad == time) return null;
+            lastRigLoad = time;
+            R.C(cDef, "Load");
+            if (!R.B(cDef, "loaded")) return null;
+        }
+        System.Collections.IList texNames = (System.Collections.IList)R.G(mDef, "tex");
+        System.Collections.IDictionary texs = (System.Collections.IDictionary)R.SG("CharlieWin.Game1", "textures");
+        if (texNames == null || texNames.Count == 0 || !texs.Contains(texNames[0])) return null;
+        object xt = texs[texNames[0]];
+        // the idle animation's first frame (or frame 0 if it has none)
+        int frameIdx = 0;
+        foreach (object an in (Array)R.G(cDef, "animation"))
+        {
+            if (an == null || !"idle".Equals(R.G(an, "name") as string, StringComparison.OrdinalIgnoreCase)) continue;
+            Array keys = (Array)R.G(an, "keyFrame");
+            if (keys != null && keys.Length > 0 && keys.GetValue(0) != null) frameIdx = R.I(keys.GetValue(0), "frameRef");
+            break;
+        }
+        object frame = R.C(cDef, "GetFrame", frameIdx);
+        Array parts = (Array)R.G(frame, "part");
+        EnemyPic pic = new EnemyPic();
+        pic.Tex = (Texture2D)R.C(xt, "GetTexture");
+        if (pic.Tex == null) return null;
+        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            object p = parts.GetValue(i);
+            int idx = R.I(p, "idx");
+            if (idx < 0 || (idx >= 64 && idx < 256) || idx >= 1000) continue;   // only the monster's own body parts (no held weapons / clothes)
+            int cell = idx < 64 ? idx : idx - 256;
+            Rectangle r = (Rectangle)R.C(xt, "GetSpriteRect", cell);
+            if (r.Width <= 0 || r.Height <= 0) continue;
+            Vector2 org = (Vector2)R.C(xt, "GetSpriteOrigin", cell) - new Vector2(r.X, r.Y);
+            bool plain = R.I(p, "flip") == 0;
+            if (!plain) org.X = r.Width - org.X;
+            Vector2 loc = (Vector2)R.G(p, "location"), sc = (Vector2)R.G(p, "scaling");
+            if (float.IsNaN(loc.X) || float.IsNaN(loc.Y)) continue;
+            float rot = R.F(p, "rotation");
+            pic.Src.Add(r); pic.Org.Add(org); pic.Pos.Add(loc); pic.Scl.Add(sc); pic.Rot.Add(rot); pic.Fx.Add(plain ? SpriteEffects.None : SpriteEffects.FlipHorizontally);
+            // bounds: the four corners of the part after scale + rotate
+            float c = (float)Math.Cos(rot), s = (float)Math.Sin(rot);
+            foreach (Vector2 k in new[] { new Vector2(0, 0), new Vector2(r.Width, 0), new Vector2(0, r.Height), new Vector2(r.Width, r.Height) })
+            {
+                Vector2 d = (k - org) * sc;
+                float px = loc.X + d.X * c - d.Y * s, py = loc.Y + d.X * s + d.Y * c;
+                x0 = Math.Min(x0, px); y0 = Math.Min(y0, py); x1 = Math.Max(x1, px); y1 = Math.Max(y1, py);
+            }
+        }
+        if (pic.Src.Count == 0) return null;
+        pic.Bounds = new RectangleF { X0 = x0, Y0 = y0, X1 = x1, Y1 = y1 };
+        return pic;
+    }
+    void DrawEnemyIcon(string name, float cx, float cy, float box, float a)
+    {
+        if (picsBroken) return;
+        try
+        {
+            EnemyPic pic;
+            if (!enemyPics.TryGetValue(name, out pic) || (pic == null && (time - enemyMissAt > 2f || lastRigLoad != time)))
+            {
+                try { pic = BuildEnemyPic(name); } catch (Exception e) { Launcher.Log("enemy pic " + name + ": " + e.Message); pic = null; }
+                if (pic == null && lastRigLoad != time) enemyMissAt = time;
+                enemyPics[name] = pic;
+            }
+            if (pic == null || pic.Tex.IsDisposed) { if (pic != null) enemyPics.Remove(name); return; }
+            float bw = box * 1.5f, bh = box * 1.1f;
+            float w = pic.Bounds.X1 - pic.Bounds.X0, h = pic.Bounds.Y1 - pic.Bounds.Y0;
+            float k = Math.Min(bw / Math.Max(w, 1), bh / Math.Max(h, 1));
+            Vector2 mid = new Vector2((pic.Bounds.X0 + pic.Bounds.X1) / 2, (pic.Bounds.Y0 + pic.Bounds.Y1) / 2);
+            Color col = new Color(255, 255, 255, (int)(255 * MathHelper.Clamp(a, 0, 1)));
+            for (int i = 0; i < pic.Src.Count; i++)
+                sb.Draw(pic.Tex, new Vector2(cx, cy) + (pic.Pos[i] - mid) * k, pic.Src[i], col, pic.Rot[i], pic.Org[i], pic.Scl[i] * k, pic.Fx[i], 0);
+        }
+        catch (Exception e) { picsBroken = true; Launcher.Log("enemy pics: " + e.Message); }
+    }
+    float enemyMissAt = -99, lastRigLoad = -99;
+
+    // ---------- online ----------
+    // Charlie Murder online is host-run: the host's game owns the enemies, the level and the world, and every player's
+    // game sends its own character (gear, inventory, money, stats, relics). The game already syncs everything the host
+    // does, and anything a player does to their own character. A non-host spawning enemies or changing world rules only
+    // changes their own screen (or the game refuses it), so those are blocked for non-hosts with a message instead.
+    int netRoleNow; float netRoleAt = -99;
+    int NetRole()      // 0 offline, 1 host, 2 joined someone else's game
+    {
+        if (time - netRoleAt < 0.5f) return netRoleNow;
+        netRoleAt = time;
+        try
+        {
+            bool host = (bool)R.SC("CharlieWin.netplay.NetSession", "IsHost"), client = (bool)R.SC("CharlieWin.netplay.NetSession", "IsClient");
+            netRoleNow = client ? 2 : host ? 1 : 0;
+        }
+        catch { netRoleNow = 0; }
+#if TESTBUILD
+        string fake = Environment.GetEnvironmentVariable("CM_NETROLE");
+        if (!string.IsNullOrEmpty(fake)) netRoleNow = int.Parse(fake);
+#endif
+        return netRoleNow;
+    }
+    static readonly HashSet<string> HostOnlyPages = new HashSet<string> { "Enemies", "Teleport", "World", "Fun", "Mutators" };
+    static readonly HashSet<string> HostOnlyRows = new HashSet<string> {
+        "One-hit kills", "Freeze enemies in place", "Slow motion", "Enemy toughness", "Spawn crate", "Spawn barrel", "Spawn acid barrel", "Spawn body parts", "Spawn money", "Spawn heart",
+        "Add follower", "Add 5 followers", "Unlock all levels" };
+    bool IsHostOnly(string page, string label) { return HostOnlyPages.Contains(page) || HostOnlyRows.Contains(label); }
+    // world cheats that were left on (e.g. from offline) get switched off when you join someone else's game
+    void OnlineTick()
+    {
+        int r = NetRole();
+        if (r != 2) return;
+        List<string> off = new List<string>();
+        if (tOneHit) { tOneHit = false; off.Add("one-hit kills"); }
+        if (tFreezeEnemies) { tFreezeEnemies = false; frozenLoc.Clear(); off.Add("freeze enemies"); }
+        if (tSlowmo) { tSlowmo = false; off.Add("slow motion"); }
+        if (toughMul > 1.001f) { toughMul = 1f; off.Add("enemy toughness"); }
+        if (off.Count > 0) Msg("Online: turned off " + string.Join(", ", off.ToArray()) + " (host only)", false);
+    }
+
     // ---------- pages ----------
     List<MenuItem> BuildWeaponsPage()
     {
@@ -182,10 +372,14 @@ partial class ModMenu
         List<string>[] g = new List<string>[groups.Length];
         for (int i = 0; i < g.Length; i++) g[i] = new List<string>();
         HashSet<string> seen = new HashSet<string>();
+        Dictionary<string, int> catIdx = new Dictionary<string, int>();
+        int wi = -1;
         foreach (object w in list)
         {
+            wi++;
             string n = (string)R.G(w, "name");
             if (string.IsNullOrEmpty(n) || !seen.Add(n)) continue;
+            catIdx[n] = wi;
             int type = R.I(w, "type"), flags = R.I(w, "flags");
             bool thrown = R.B(w, "thrown");
             int gi;
@@ -204,7 +398,13 @@ partial class ModMenu
             if (g[i].Count == 0) continue;
             g[i].Sort((a, b) => string.Compare(Pretty(a), Pretty(b), StringComparison.OrdinalIgnoreCase));
             l.Add(MenuItem.Hdr(groups[i]));
-            foreach (string n in g[i]) { string nn = n; l.Add(MenuItem.Act(Pretty(nn), () => SpawnWeapon(nn))); }
+            foreach (string n in g[i])
+            {
+                string nn = n; int ci = catIdx[n];
+                MenuItem it = MenuItem.Act(Pretty(nn), () => SpawnWeapon(nn));
+                it.Icon = (x, y, b, al) => DrawWeaponIcon(ci, x, y, b, al);
+                l.Add(it);
+            }
         }
         return l;
     }
@@ -257,6 +457,8 @@ partial class ModMenu
         {
             int ii = i; string nn = Nice(names[i]);
             MenuItem it = MenuItem.Act(nn, () => SpawnEnemyAction(ii, nn));
+            string raw = names[i];
+            it.Icon = (x, y, b, al) => DrawEnemyIcon(raw, x, y, b, al);
             (IsBossIdx(i) ? bosses : normal).Add(it);
         }
         bosses.Sort((a, b) => string.Compare(a.Label, b.Label, StringComparison.OrdinalIgnoreCase));

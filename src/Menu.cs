@@ -21,6 +21,8 @@ class MenuItem
     public float Min, Max, Step;
     public Func<float, string> Fmt;
     public bool Header;
+    public Action<float, float, float, float> Icon;
+    public bool HostOnly;      // online: only the host's game runs this (enemies, levels, world rules)   // draws the item's picture: centre x, centre y, box size, alpha
     public float hoverA, onA, flashA;
     public bool IsSlider { get { return Get != null; } }
 
@@ -191,6 +193,7 @@ partial class ModMenu : DrawableGameComponent
                 else if (k == "cursor") sCursor = v == "1";
                 else if (k == "cursorgame") sCursorGame = v == "1";
                 else if (k == "cursorbadge") sCursorBadge = v == "1";
+                else if (k == "itempics") sItemPics = v == "1";
                 else if (k == "cursorhide") sCursorHide = v == "1";
                 else if (k == "cursorsize" && float.TryParse(v, System.Globalization.NumberStyles.Float, Inv, out f)) sCursorSize = MathHelper.Clamp(f, 0.6f, 1.8f);
                 else if ((k == "shade" || k == "accent") && int.TryParse(v, out n) && n >= 0 && n < Shades.Length) sShade = n;
@@ -229,6 +232,7 @@ partial class ModMenu : DrawableGameComponent
             b.Append("cursor=" + (sCursor ? 1 : 0) + "\n");
             b.Append("cursorgame=" + (sCursorGame ? 1 : 0) + "\n");
             b.Append("cursorbadge=" + (sCursorBadge ? 1 : 0) + "\n");
+            b.Append("itempics=" + (sItemPics ? 1 : 0) + "\n");
             b.Append("cursorhide=" + (sCursorHide ? 1 : 0) + "\n");
             b.Append("cursorsize=" + sCursorSize.ToString(Inv) + "\n");
             b.Append("shade=" + sShade + "\n");
@@ -788,7 +792,13 @@ partial class ModMenu : DrawableGameComponent
             }
             items.Sort((a, b) => string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase));
             List<MenuItem> l = new List<MenuItem>();
-            foreach (KeyValuePair<string, object> kv in items) { KeyValuePair<string, object> k2 = kv; l.Add(MenuItem.Act(k2.Key, () => Give(CopyClothes(k2.Value), null, -1, k2.Key))); }
+            foreach (KeyValuePair<string, object> kv in items)
+            {
+                KeyValuePair<string, object> k2 = kv;
+                MenuItem it = MenuItem.Act(k2.Key, () => Give(CopyClothes(k2.Value), null, -1, k2.Key));
+                it.Icon = (x, y, b, al) => DrawClothesIcon(k2.Value, x, y, b, al);
+                l.Add(it);
+            }
             return l;
         });
 
@@ -806,7 +816,13 @@ partial class ModMenu : DrawableGameComponent
             }
             items.Sort((a, b) => string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase));
             List<MenuItem> l = new List<MenuItem>();
-            foreach (KeyValuePair<string, object> kv in items) { KeyValuePair<string, object> k2 = kv; l.Add(MenuItem.Act(k2.Key, () => Give(null, k2.Value, -1, k2.Key))); }
+            foreach (KeyValuePair<string, object> kv in items)
+            {
+                KeyValuePair<string, object> k2 = kv;
+                MenuItem it = MenuItem.Act(k2.Key, () => Give(null, k2.Value, -1, k2.Key));
+                it.Icon = (x, y, b, al) => DrawLootIcon(k2.Value, () => new object[] { k2.Value, 0 }, x, y, b, al);
+                l.Add(it);
+            }
             return l;
         });
 
@@ -815,7 +831,13 @@ partial class ModMenu : DrawableGameComponent
             List<MenuItem> l = new List<MenuItem>();
             l.Add(MenuItem.Act("Give ALL relics", () => GiveAllRelics()));
             Array rd = (Array)R.SG("CharlieWin.loot.RelicMgr", "relicDesc");
-            for (int i = 0, n = RelicCount(); i < n; i++) { int ii = i; string nm = RelicName(rd.GetValue(i), i); l.Add(MenuItem.Act(nm, () => Give(null, null, ii, nm))); }
+            for (int i = 0, n = RelicCount(); i < n; i++)
+            {
+                int ii = i; string nm = RelicName(rd.GetValue(i), i);
+                MenuItem it = MenuItem.Act(nm, () => Give(null, null, ii, nm));
+                it.Icon = (x, y, b, al) => DrawLootIcon("relic" + ii, () => new object[] { ii, 0 }, x, y, b, al);
+                l.Add(it);
+            }
             return l;
         });
 
@@ -864,6 +886,7 @@ partial class ModMenu : DrawableGameComponent
                 MenuItem.Sld("Menu size", () => sScale, v => { sScale = v; SaveSettings(); }, 0.75f, 1.35f, 0.05f, v => ((int)Math.Round(v * 100)) + "%"),
                 MenuItem.Val("Highlight shade", () => ShadeNames[sShade], () => { sShade = (sShade + 1) % Shades.Length; SaveSettings(); }),
                 MenuItem.Tog("Show active-cheats badge", () => sBadge, () => { sBadge = !sBadge; SaveSettings(); }),
+                MenuItem.Tog("Show pictures of weapons and gear", () => sItemPics, () => { sItemPics = !sItemPics; SaveSettings(); }),
                 MenuItem.Val("Taskbar icon", () => sGameIcon ? "Original game" : "Mod logo", () => { sGameIcon = !sGameIcon; SaveSettings(); ApplyWindowIcon(); }),
                 MenuItem.Hdr("Cursor"),
                 MenuItem.Tog("Custom cursor", () => sCursor, () => { sCursor = !sCursor; SaveSettings(); }),
@@ -936,6 +959,7 @@ partial class ModMenu : DrawableGameComponent
                 {
                     it.PageTitle = p.Title;
                     it.Key = p.Title + "|" + it.Label;
+                    it.HostOnly = !it.Header && IsHostOnly(p.Title, it.Label);
                     if (it.IsOn != null) { try { it.onA = it.IsOn() ? 1 : 0; } catch { } }
                 }
             p.Items = items;
@@ -1162,7 +1186,21 @@ partial class ModMenu : DrawableGameComponent
             savedKb = (Keys[])kb.Clone(); savedM = (int[])mb.Clone();
             for (int i = 0; i < kb.Length; i++) kb[i] = Keys.None;
             for (int i = 0; i < mb.Length; i++) mb[i] = -1;
-            try { Buttons[] gb = (Buttons[])R.SG("flibitPort", "gpBindings"); savedGp = (Buttons[])gb.Clone(); for (int i = 0; i < gb.Length; i++) gb[i] = Buttons.BigButton; } catch { savedGp = null; }
+            try
+            {
+                // the game draws button prompts ("press A to revive") by looking each bound button up in its picture lists,
+                // and has no picture for BigButton - so give it a blank one first, or the HUD crashes while a controller is plugged in
+#if TESTBUILD
+                if (Environment.GetEnvironmentVariable("CM_NOFIX") == null)
+#endif
+                foreach (string dn in new[] { "buttonAttribs", "ps4Attribs" })
+                {
+                    System.Collections.IDictionary d = R.SG("flibitPort", dn) as System.Collections.IDictionary;
+                    if (d != null && !d.Contains(Buttons.BigButton)) d[Buttons.BigButton] = Rectangle.Empty;
+                }
+                Buttons[] gb = (Buttons[])R.SG("flibitPort", "gpBindings"); savedGp = (Buttons[])gb.Clone(); for (int i = 0; i < gb.Length; i++) gb[i] = Buttons.BigButton;
+            }
+            catch (Exception e) { Launcher.Log("block pad: " + e.Message); savedGp = null; }
         }
         else if (!block && savedKb != null)
         {
@@ -1252,6 +1290,11 @@ partial class ModMenu : DrawableGameComponent
     void Activate(MenuItem it)
     {
         if (it == null || it.IsSlider || it.Header) return;
+        if (it.HostOnly && NetRole() == 2 && !(it.IsOn != null && it.IsOn()))
+        {
+            Msg("Online, only the host can do that", false);
+            return;
+        }
         try
         {
             it.Do();
@@ -1414,18 +1457,19 @@ partial class ModMenu : DrawableGameComponent
             }
             else if (!Game.IsActive) wheelOpen = false;
 
-            if (open && sFreeze && InGame())
+            if (open && sFreeze && InGame() && NetRole() == 0)
             {
                 R.SS("CharlieWin.debug.DebugMgr", "stepEnabled", true);
                 R.SS("CharlieWin.debug.DebugMgr", "stepping", true);
             }
-            else if (open && !sFreeze)
+            else if (open && (!sFreeze || NetRole() != 0))
             {
                 R.SS("CharlieWin.debug.DebugMgr", "stepEnabled", false);
                 R.SS("CharlieWin.debug.DebugMgr", "stepping", false);
             }
         }
         catch (Exception e) { Launcher.Log("update: " + e); }
+        try { OnlineTick(); } catch { }
         Guarded("Cheats", ApplyCheats, () => AllCheatsOff());
         ExtraTick(dt);
         SafetyTick();
@@ -1889,6 +1933,7 @@ partial class ModMenu : DrawableGameComponent
         // page header
         Page p = Cur();
         Text(p.Title, content.X + 30 * U, content.Y + 26 * U, 34 * U, TextHi * a);
+        if (netRoleNow != 0) Tag(netRoleNow == 1 ? "ONLINE  -  you're the host" : "ONLINE  -  not the host", content.X + 46 * U + TextW(p.Title, 34 * U), content.Y + 44 * U - rowH / 2, a);
         if (!string.IsNullOrEmpty(p.Note)) TextFit(p.Note, content.X + 31 * U, content.Y + 68 * U, 15 * U, TextLo * a, (p.Searchable ? searchR.X - 20 * U : content.Right - 30 * U) - (content.X + 31 * U));
 
         if (p.Searchable && p.Items != null)
@@ -1918,8 +1963,16 @@ partial class ModMenu : DrawableGameComponent
         if (scissorRs == null) scissorRs = new RasterizerState { CullMode = CullMode.None, ScissorTestEnable = true };
         GraphicsDevice.ScissorRectangle = sc;
         sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, scissorRs);
+        iconQ.Clear();
         DrawList(p, a);
         sb.End();
+        if (iconQ.Count > 0)
+        {
+            // the game's own art is drawn the way the game draws it (non-premultiplied alpha), or it gets white boxes around it
+            sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.LinearClamp, DepthStencilState.None, scissorRs);
+            foreach (KeyValuePair<MenuItem, Vector4> q in iconQ) q.Key.Icon(q.Value.X, q.Value.Y, q.Value.Z, q.Value.W);
+            sb.End();
+        }
         BeginNormal();
 
         int itemsCount = 0; foreach (MenuItem it in p.View) if (!it.Header) itemsCount++;
@@ -1951,6 +2004,7 @@ partial class ModMenu : DrawableGameComponent
         DrawBindOverlay(W, H, a);
     }
 
+    List<KeyValuePair<MenuItem, Vector4>> iconQ = new List<KeyValuePair<MenuItem, Vector4>>();
     void DrawList(Page p, float a)
     {
         if (p.Items == null)
@@ -1996,6 +2050,12 @@ partial class ModMenu : DrawableGameComponent
             float ia = isHidden ? 0.4f : 1f;
             float tx = listR.X + 22 * U + (sel ? 4 * U : 0);
             if (it.Key != null && favorites.Contains(it.Key) && !p.Dynamic) { Star(tx + 7 * U, y + rowH / 2, 6 * U, TextMid * (a * ia)); tx += 22 * U; }
+            if (it.Icon != null && sItemPics)
+            {
+                float ib = rowH - 16 * U;          // leaves a gap above and below so rows don't touch
+                iconQ.Add(new KeyValuePair<MenuItem, Vector4>(it, new Vector4(tx + ib * 0.75f, y + rowH / 2, ib, a * ia)));
+                tx += ib * 1.5f + 22 * U;
+            }
             float rightW = it.IsSlider ? 360 * U : (it.IsOn != null ? 90 * U : 150 * U);
             float maxLabel = listR.W - rightW - (tx - listR.X) - 40 * U;
             TextFit(it.Label, tx, y + rowH / 2 - 11 * U, 20 * U, (sel ? TextHi : Mix(TextMid, TextHi, it.hoverA)) * (a * ia), maxLabel);
@@ -2005,6 +2065,7 @@ partial class ModMenu : DrawableGameComponent
             Keys hk = it.Key != null ? HotkeyFor(it.Key) : Keys.None;
             if (hk != Keys.None) lx = Tag(KeyName(hk), lx, y, a);
             if (isHidden) lx = Tag("hidden", lx, y, a);
+            if (it.HostOnly && netRoleNow == 2) { lx = Tag("host only", lx, y, a); ia *= 0.45f; }
 
             float rx = listR.Right - 18 * U;
             if (it.IsOn != null)

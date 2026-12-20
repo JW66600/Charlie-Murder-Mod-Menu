@@ -1,4 +1,4 @@
-CHARLIE MURDER MOD MENU  (v8)
+CHARLIE MURDER MOD MENU  (v9)
 =============================
 
 START
@@ -64,7 +64,18 @@ IF SOMETHING BREAKS
   A crash report is saved: Settings > Help > "Open the crash reports folder".
   Send that file if you report a bug.
 
-WHAT'S NEW IN V8
+ONLINE
+  Everyone who wants the menu needs their own copy of the mod.
+  The host can use everything, and it shows up for the whole lobby.
+  Other players can use everything for their own character (gear, items, money, stats,
+  relics). World stuff (enemies, teleport, world rules, slow-mo...) says "host only".
+
+WHAT'S NEW IN V9
+  - Pictures next to weapons, gear, food, drinks, relics and enemies
+  - Fixed the crash when playing with a controller
+  - Works properly online (host can do everything, others get "host only" tags)
+
+V8
   - The intro demon screams a high-pitched demon shriek, and the music fades out before it
   - Way more gun sounds in the intro, and the gunshot echoes away instead of cutting off
 
