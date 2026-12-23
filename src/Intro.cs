@@ -1834,6 +1834,7 @@ partial class ModMenu
                 if (menuF == 450) { PadPromptTest("menu closed again"); Launcher.Log("PADTEST done"); }
                 return;
             }
+            if (Environment.GetEnvironmentVariable("CM_FAIRTEST") != null) { if (menuF == 410) { try { FairTest(); } catch (Exception e) { Launcher.Log("FAIRTEST crashed " + e); } } return; }
             if (menuF == 420) { Open(); }
             if (menuF == 480) nm = "menu_cheats";
             string[] tp = (Environment.GetEnvironmentVariable("CM_PAGES") ?? "Settings,").Split(',');
@@ -1841,7 +1842,7 @@ partial class ModMenu
             if (menuF == 550 && tp.Length > 1 && tp[1].Length > 0) { for (int i = 0; i < pages.Count; i++) if (pages[i].Title == tp[1]) SetPage(i); }
             if (menuF == 540) nm = "menu_settings";
             if (menuF == 550) { Page sp = pages[page]; sp.ScrollTarget = rowH * 6; ClampScroll(sp); }
-            if (menuF == 570 && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CM_NETROLE"))) { foreach (MenuItem it in pages[page].Items) if (it.HostOnly && !it.IsSlider && it.IsOn == null) { Activate(it); break; } }
+            if (menuF == 570 && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CM_NETROLE"))) { foreach (MenuItem it in pages[page].Items) if (it.OnlineLocked && !it.IsSlider && it.IsOn == null) { Activate(it); break; } }
             if (menuF == 600) nm = "menu_settings2";
             if (nm != null) SaveShot(Path.Combine(dir, nm + ".png"));
             return;

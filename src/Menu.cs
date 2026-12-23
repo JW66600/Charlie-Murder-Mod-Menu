@@ -22,7 +22,7 @@ class MenuItem
     public Func<float, string> Fmt;
     public bool Header;
     public Action<float, float, float, float> Icon;
-    public bool HostOnly;      // online: only the host's game runs this (enemies, levels, world rules)   // draws the item's picture: centre x, centre y, box size, alpha
+    public bool OnlineLocked;  // gives an advantage, so it doesn't work online (see Fair.cs)
     public float hoverA, onA, flashA;
     public bool IsSlider { get { return Get != null; } }
 
@@ -450,6 +450,7 @@ partial class ModMenu : DrawableGameComponent
 
     void DebugP(object p, int category, int index)
     {
+        if (!DebugFair(category, index)) FairCheck();
         Me();
         if (CharOf(p) == null) throw new InvalidOperationException("That player isn't in the game");
         object dbg = R.SG("CharlieWin.Game1", "debug");
@@ -478,10 +479,11 @@ partial class ModMenu : DrawableGameComponent
         return l;
     }
 
-    void AddCash(float v) { Me(); R.C(MainPlayer(), "AddCash", v); }
+    void AddCash(float v) { FairCheck(); Me(); R.C(MainPlayer(), "AddCash", v); }
 
     void DropLoot(object item)
     {
+        FairCheck();
         Vector3 loc = MyLoc() + new Vector3(0, 0, 50);
         R.C(R.SG("CharlieWin.Game1", "lootMgr"), "AddLoot", loc, new Vector3(0, 0, 300), item);
     }
@@ -503,6 +505,7 @@ partial class ModMenu : DrawableGameComponent
 
     void Give(object clothes, object food, int relic, string name)
     {
+        FairCheck();
         Me();
         if (sToInv)
         {
@@ -959,7 +962,8 @@ partial class ModMenu : DrawableGameComponent
                 {
                     it.PageTitle = p.Title;
                     it.Key = p.Title + "|" + it.Label;
-                    it.HostOnly = !it.Header && IsHostOnly(p.Title, it.Label);
+                    it.OnlineLocked = !it.Header && !IsFairOnline(p.Title, it.Label);
+                    LockItem(it);
                     if (it.IsOn != null) { try { it.onA = it.IsOn() ? 1 : 0; } catch { } }
                 }
             p.Items = items;
@@ -1290,11 +1294,6 @@ partial class ModMenu : DrawableGameComponent
     void Activate(MenuItem it)
     {
         if (it == null || it.IsSlider || it.Header) return;
-        if (it.HostOnly && NetRole() == 2 && !(it.IsOn != null && it.IsOn()))
-        {
-            Msg("Online, only the host can do that", false);
-            return;
-        }
         try
         {
             it.Do();
@@ -1457,19 +1456,19 @@ partial class ModMenu : DrawableGameComponent
             }
             else if (!Game.IsActive) wheelOpen = false;
 
-            if (open && sFreeze && InGame() && NetRole() == 0)
+            if (open && sFreeze && InGame() && !Locked())
             {
                 R.SS("CharlieWin.debug.DebugMgr", "stepEnabled", true);
                 R.SS("CharlieWin.debug.DebugMgr", "stepping", true);
             }
-            else if (open && (!sFreeze || NetRole() != 0))
+            else if (open && (!sFreeze || Locked()))
             {
                 R.SS("CharlieWin.debug.DebugMgr", "stepEnabled", false);
                 R.SS("CharlieWin.debug.DebugMgr", "stepping", false);
             }
         }
         catch (Exception e) { Launcher.Log("update: " + e); }
-        try { OnlineTick(); } catch { }
+        try { OnlineTick(); } catch (Exception e) { ForceCheatsOff(); LogOnce("online: " + e.Message); }
         Guarded("Cheats", ApplyCheats, () => AllCheatsOff());
         ExtraTick(dt);
         SafetyTick();
@@ -1933,7 +1932,7 @@ partial class ModMenu : DrawableGameComponent
         // page header
         Page p = Cur();
         Text(p.Title, content.X + 30 * U, content.Y + 26 * U, 34 * U, TextHi * a);
-        if (netRoleNow != 0) Tag(netRoleNow == 1 ? "ONLINE  -  you're the host" : "ONLINE  -  not the host", content.X + 46 * U + TextW(p.Title, 34 * U), content.Y + 44 * U - rowH / 2, a);
+        if (wasLocked) Tag("ONLINE  -  cheats are off", content.X + 46 * U + TextW(p.Title, 34 * U), content.Y + 44 * U - rowH / 2, a);
         if (!string.IsNullOrEmpty(p.Note)) TextFit(p.Note, content.X + 31 * U, content.Y + 68 * U, 15 * U, TextLo * a, (p.Searchable ? searchR.X - 20 * U : content.Right - 30 * U) - (content.X + 31 * U));
 
         if (p.Searchable && p.Items != null)
@@ -2065,7 +2064,7 @@ partial class ModMenu : DrawableGameComponent
             Keys hk = it.Key != null ? HotkeyFor(it.Key) : Keys.None;
             if (hk != Keys.None) lx = Tag(KeyName(hk), lx, y, a);
             if (isHidden) lx = Tag("hidden", lx, y, a);
-            if (it.HostOnly && netRoleNow == 2) { lx = Tag("host only", lx, y, a); ia *= 0.45f; }
+            if (it.OnlineLocked && wasLocked) { lx = Tag("offline only", lx, y, a); ia *= 0.45f; }
 
             float rx = listR.Right - 18 * U;
             if (it.IsOn != null)

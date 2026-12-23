@@ -1,4 +1,4 @@
-CHARLIE MURDER MOD MENU  (v9)
+CHARLIE MURDER MOD MENU  (v10)
 =============================
 
 START
@@ -65,15 +65,21 @@ IF SOMETHING BREAKS
   Send that file if you report a bug.
 
 ONLINE
-  Everyone who wants the menu needs their own copy of the mod.
-  The host can use everything, and it shows up for the whole lobby.
-  Other players can use everything for their own character (gear, items, money, stats,
-  relics). World stuff (enemies, teleport, world rules, slow-mo...) says "host only".
+  Cheats only work offline. Online they're off for everyone, the host too.
+  What still works online: emotes, photo mode, visuals and settings.
+  Gear with edited stats is just for looks online. It works again offline.
+  If you drop edited gear online it loses its edited stats for good.
+  Scores never go to the leaderboards while the mod is running.
 
-WHAT'S NEW IN V9
+WHAT'S NEW IN V10
+  - Online is fair now: cheats only work offline
+  - Gear with edited stats is detected and is just for looks online
+  - Scores never go to the leaderboards while the mod is running
+  - Thank you Robby [SKA] for the advice and for not being a meanie head <3
+
+V9
   - Pictures next to weapons, gear, food, drinks, relics and enemies
   - Fixed the crash when playing with a controller
-  - Works properly online (host can do everything, others get "host only" tags)
 
 V8
   - The intro demon screams a high-pitched demon shriek, and the music fades out before it

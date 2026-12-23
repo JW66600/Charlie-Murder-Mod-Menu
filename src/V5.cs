@@ -88,8 +88,8 @@ partial class ModMenu
     {
         if (photoFlash > 0) photoFlash = Math.Max(0, photoFlash - dt * 3f);
         if (!photo) return;
-        R.SS("CharlieWin.debug.DebugMgr", "stepEnabled", photoFrozen);
-        R.SS("CharlieWin.debug.DebugMgr", "stepping", photoFrozen);
+        R.SS("CharlieWin.debug.DebugMgr", "stepEnabled", photoFrozen && !Locked());
+        R.SS("CharlieWin.debug.DebugMgr", "stepping", photoFrozen && !Locked());
         R.SS("CharlieWin.debug.DebugCam", "hideHud", true);
         R.SS("MapEdit.ScrollManager", "scroll", camScroll);
         R.SS("MapEdit.ScrollManager", "zoom", camZoom);
@@ -366,6 +366,7 @@ partial class ModMenu
     // run an edit on both the worn copy and the inventory copy
     void EditGear(int slot, Action<object> edit)
     {
+        FairCheck();
         object worn = WornClothes(slot);
         if (worn == null) { Msg("Nothing on that slot", false); return; }
         object inv = InvClothes(worn);
@@ -481,6 +482,7 @@ partial class ModMenu
 
     void ResetGear(int slot)
     {
+        FairCheck();
         object worn = WornClothes(slot);
         if (worn == null) return;
         object inv = InvClothes(worn);

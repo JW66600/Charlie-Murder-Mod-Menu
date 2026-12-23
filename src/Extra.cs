@@ -15,18 +15,20 @@ using Microsoft.Xna.Framework.Input;
 
 partial class ModMenu
 {
-    const string VERSION = "v9";
-    const int VERSION_NUM = 9;
+    const string VERSION = "v10";
+    const int VERSION_NUM = 10;
     const string REPO_URL = "https://github.com/JW66600/Charlie-Murder-Mod-Menu";
     const string REPO_API = "https://api.github.com/repos/JW66600/Charlie-Murder-Mod-Menu/releases/latest";
 
     static readonly string[] NEWS = {
-        "Pictures next to weapons, gear, food, drinks, relics and enemies",
-        "Fixed the crash when a controller is plugged in",
-        "   (it crashed when the menu opened during a button prompt)",
-        "Works properly online: the host can do everything and it syncs,",
-        "   other players get 'host only' tags on world stuff",
-        "(v8) Demon shriek + new gun sounds in the intro"
+        "Online is fair now: cheats only work offline",
+        "   (that goes for the host too)",
+        "Gear with edited stats is detected and is just for looks online",
+        "   (your real gear isn't changed, it works again offline)",
+        "Emotes, photo mode, visuals and settings still work online",
+        "Scores never go to the leaderboards while the mod is running",
+        "Thank you Robby [SKA] for the advice and for not being a meanie head <3",
+        "(v9) Pictures next to items + controller crash fix"
     };
 
     // ---------- extra settings ----------
@@ -318,10 +320,6 @@ partial class ModMenu
     float enemyMissAt = -99, lastRigLoad = -99;
 
     // ---------- online ----------
-    // Charlie Murder online is host-run: the host's game owns the enemies, the level and the world, and every player's
-    // game sends its own character (gear, inventory, money, stats, relics). The game already syncs everything the host
-    // does, and anything a player does to their own character. A non-host spawning enemies or changing world rules only
-    // changes their own screen (or the game refuses it), so those are blocked for non-hosts with a message instead.
     int netRoleNow; float netRoleAt = -99;
     int NetRole()      // 0 offline, 1 host, 2 joined someone else's game
     {
@@ -339,24 +337,6 @@ partial class ModMenu
 #endif
         return netRoleNow;
     }
-    static readonly HashSet<string> HostOnlyPages = new HashSet<string> { "Enemies", "Teleport", "World", "Fun", "Mutators" };
-    static readonly HashSet<string> HostOnlyRows = new HashSet<string> {
-        "One-hit kills", "Freeze enemies in place", "Slow motion", "Enemy toughness", "Spawn crate", "Spawn barrel", "Spawn acid barrel", "Spawn body parts", "Spawn money", "Spawn heart",
-        "Add follower", "Add 5 followers", "Unlock all levels" };
-    bool IsHostOnly(string page, string label) { return HostOnlyPages.Contains(page) || HostOnlyRows.Contains(label); }
-    // world cheats that were left on (e.g. from offline) get switched off when you join someone else's game
-    void OnlineTick()
-    {
-        int r = NetRole();
-        if (r != 2) return;
-        List<string> off = new List<string>();
-        if (tOneHit) { tOneHit = false; off.Add("one-hit kills"); }
-        if (tFreezeEnemies) { tFreezeEnemies = false; frozenLoc.Clear(); off.Add("freeze enemies"); }
-        if (tSlowmo) { tSlowmo = false; off.Add("slow motion"); }
-        if (toughMul > 1.001f) { toughMul = 1f; off.Add("enemy toughness"); }
-        if (off.Count > 0) Msg("Online: turned off " + string.Join(", ", off.ToArray()) + " (host only)", false);
-    }
-
     // ---------- pages ----------
     List<MenuItem> BuildWeaponsPage()
     {
@@ -529,6 +509,7 @@ partial class ModMenu
 
     void Revive(object c)
     {
+        FairCheck();
         try { R.C(R.G(c, "cAnim"), "SetAnimation", "paddled", true); } catch { }
         R.S(c, "ethereal", true);
         R.S(c, "dyingFrame", 0f);
@@ -560,7 +541,7 @@ partial class ModMenu
     // Exact values
     void AskNumber(string title, int cur, int min, int max, Action<int> done)
     {
-        numTitle = title; numText = ""; numCur = cur; numMin = min; numMax = max; numDone = done; numOpen = true; numT = 0;
+        numTitle = title; numText = ""; numCur = cur; numMin = min; numMax = max; numDone = v => { FairCheck(); done(v); }; numOpen = true; numT = 0;
     }
 
     string StatName(int i) { string[] n = { "Strength", "Speed", "Defense", "AnarChi" }; return i < n.Length ? n[i] : "Stat " + i; }
@@ -883,6 +864,7 @@ partial class ModMenu
 
     void TeleportTo(Vector2 screen)
     {
+        FairCheck();
         object me = Me();
         Vector3 cur = (Vector3)R.G(me, "loc");
         R.S(me, "loc", ScreenToWorld(screen, cur.Z));

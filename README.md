@@ -9,7 +9,9 @@
 
 **Cheats** – God mode, infinite magic, no magic cooldown, team-up always ready, one-hit kills, freeze enemies, unbreakable weapons + infinite ammo, infinite money, endless skill points, run speed slider, player size slider, slow motion, hide HUD, motion blur / bloom / glow / leaves toggles
 
-**New in v9** – Pictures next to everything you can spawn: weapons, gear, food & drinks, relics and enemies, using the game's own art (turn them off in Settings > Menu). Fixed a crash when playing with a controller (it crashed when the menu was opened while the game showed a button prompt, like getting revived). And it works properly online: the host can use everything and it syncs to the whole lobby, while other players see "host only" on world stuff (enemies, teleport, world rules) instead of it silently doing nothing
+**New in v10** – Online is fair now. Cheats only work offline, and that goes for the host too. Online you keep the harmless stuff: emotes, photo mode, visuals and settings. Gear with edited stats gets detected (even if an older version or another tool made it) and is just for looks online; your real gear isn't changed and works again offline. Scores never go to the leaderboards while the mod is running. Thank you Robby [SKA] for the advice and for not being a meanie head <3
+
+**v9** – Pictures next to everything you can spawn: weapons, gear, food & drinks, relics and enemies, using the game's own art (turn them off in Settings > Menu). Fixed a crash when playing with a controller (it crashed when the menu was opened while the game showed a button prompt, like getting revived)
 
 **v8** – The intro got a sound upgrade: the demon now lets out a high-pitched demon shriek (the music fades out right before it), the gun has way more sounds (pulling it from the holster, the safety, racking the slide, the trigger, the empty shell bouncing on the floor), and the gunshot echoes and rumbles away instead of cutting off
 
@@ -73,7 +75,7 @@ csc -platform:anycpu -target:winexe -optimize "-r:<game folder>\FNA.dll" -out:Ch
 
 ## Notes
 
-- Online: everyone who wants the menu needs it installed. Cheats in online games aren't fully tested and might glitch. Only use it with people who are OK with mods.
+- Online: cheats are off for everyone, including the host. Emotes, photo mode, visuals and settings still work.
 - Most options need you to be in a level.
 - Hidden events are the game's own test scenes and can get weird.
 
